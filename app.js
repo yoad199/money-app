@@ -9,6 +9,7 @@
   const EXPENSE = 'הוצאה';
   const INCOME = 'הכנסה';
   const TOTAL = 'סה"כ';
+  const FIXED_MARK = 'קבועה';
   const LS_CFG = 'money.cfg';
   const LS_CACHE = 'money.cache';
   const LS_DEMO = 'money.demo';
@@ -148,9 +149,7 @@
   async function refresh(showToast) {
     if (loadError) { loadError = ''; render(); }
     try {
-      const s = await api('state');
-      data = { categories: s.categories, incomeCategories: s.incomeCategories, goals: s.goals || {}, txs: s.txs || [] };
-      saveCache();
+      applyState(await api('state'));
       render();
       if (showToast) toast('עודכן ✓');
     } catch (e) {
@@ -158,6 +157,14 @@
       if (e && e.message === 'auth') disconnect();
       else if (!data) { loadError = errorText(e); render(); }
     }
+  }
+
+  function applyState(s) {
+    data = {
+      categories: s.categories, incomeCategories: s.incomeCategories, goals: s.goals || {},
+      fixed: s.fixed || [], txs: s.txs || [],
+    };
+    saveCache();
   }
 
   function disconnect() {
@@ -184,6 +191,10 @@
       categories: ['אוכל', 'בגדים', 'קניות באינטרנט', 'תחבורה', 'בילויים', 'טלפון ומנויים', 'אחר'],
       incomeCategories: ['משכורת', 'הכנסה אחרת'],
       goals: { 'סה"כ': 3000 },
+      fixed: [
+        { id: 'f1', name: 'ספוטיפיי', amount: 30, cat: 'טלפון ומנויים', day: 10, dayGiven: false, last: '' },
+        { id: 'f2', name: 'חבילת סלולר', amount: 45, cat: 'טלפון ומנויים', day: 3, dayGiven: true, last: '' },
+      ],
       txs: [
         t(0, EXPENSE, 85, 'וולט', 'אוכל', 'אשראי'), t(1, EXPENSE, 400, 'אוזניות', 'קניות באינטרנט', 'ביט'),
         t(3, EXPENSE, 230, 'שיין', 'בגדים', 'אשראי'), t(5, EXPENSE, 62, 'פיצה', 'אוכל', 'אשראי'),
@@ -202,7 +213,46 @@
       localStorage.setItem(LS_DEMO, JSON.stringify(s));
       return new Promise(function (r) { setTimeout(function () { r(Object.assign({ ok: true }, out)); }, 250); });
     };
-    if (action === 'state') return done(JSON.parse(JSON.stringify(s)));
+    if (!s.fixed) s.fixed = [];
+    // כמו בשרת: כל הוצאה קבועה נרשמת פעם בחודש, כשמגיע יום החיוב שלה
+    const chargeDue = function () {
+      const key = monthOf(todayStr());
+      const today = new Date().getDate();
+      const lastDay = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0).getDate();
+      s.fixed.forEach(function (f) {
+        const day = Math.min(f.day, lastDay);
+        if ((f.last && f.last >= key) || today < day) return;
+        s.txs.push({ id: Math.random().toString(36).slice(2, 10), date: key + '-' + pad(day), type: EXPENSE, amount: f.amount, desc: f.name, cat: f.cat, pay: FIXED_MARK });
+        f.last = key;
+      });
+    };
+    const fullState = function () {
+      chargeDue();
+      const copy = JSON.parse(JSON.stringify(s));
+      copy.fixed = copy.fixed.map(function (f) { return { id: f.id, name: f.name, amount: f.amount, cat: f.cat, day: f.day, dayGiven: f.dayGiven }; });
+      return done(copy);
+    };
+    const cleanFixed = function (item) {
+      const name = String(item.name || '').trim();
+      const amount = Number(item.amount);
+      const dayIn = item.day === '' || item.day === undefined ? '' : Number(item.day);
+      if (!name) return 'צריך שם להוצאה הקבועה';
+      if (!(amount > 0)) return 'סכום לא תקין';
+      if (dayIn !== '' && !(dayIn >= 1 && dayIn <= 31)) return 'יום החיוב צריך להיות בין 1 ל-31';
+      return { name: name.slice(0, 40), amount: amount, cat: item.cat || 'טלפון ומנויים', day: dayIn === '' ? 10 : Math.round(dayIn), dayGiven: dayIn !== '' };
+    };
+    if (action === 'state') return fullState();
+    if (action === 'addFixed' || action === 'updateFixed') {
+      const c = cleanFixed(p.item);
+      if (typeof c === 'string') return Promise.reject(new Error(c));
+      if (action === 'addFixed') s.fixed.push(Object.assign({ id: Math.random().toString(36).slice(2, 10), last: '' }, c));
+      else Object.assign(s.fixed.find(function (f) { return f.id === p.id; }), c);
+      return fullState();
+    }
+    if (action === 'removeFixed') {
+      s.fixed = s.fixed.filter(function (f) { return f.id !== p.id; });
+      return fullState();
+    }
     if (action === 'add') {
       const tx = Object.assign({ id: Math.random().toString(36).slice(2, 10) }, p.tx);
       s.txs.push(tx);
@@ -358,10 +408,23 @@
     const cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
     if (cats.length) {
       const max = byCat[cats[0]];
+      const fixedSum = sum(curExp.filter(function (t) { return t.pay === FIXED_MARK; }));
       h += '<section class="card"><h2>לאן הלך הכסף</h2>' + cats.map(function (c) {
         const d = !isCurrent && prevByCat[c] ? '<div class="delta">' + deltaText(byCat[c], prevByCat[c], 'מהחודש הקודם') + '</div>' : '';
         return '<div class="bar-row"><div class="head"><span>' + emoji(c) + ' ' + esc(c) + '</span><span class="num">' + fmt(byCat[c]) + ' ₪</span></div>' +
           bar(byCat[c], max) + d + '</div>';
+      }).join('') +
+        (fixedSum ? '<p class="muted fixed-note">🔁 מתוכן הוצאות קבועות: ' + fmt(fixedSum) + ' ₪</p>' : '') +
+        '</section>';
+    }
+
+    const incByCat = sumByCat(cur.filter(isInc));
+    const incCats = Object.keys(incByCat).sort(function (a, b) { return incByCat[b] - incByCat[a]; });
+    if (incCats.length) {
+      const imax = incByCat[incCats[0]];
+      h += '<section class="card small"><h2>מאיפה הגיע הכסף</h2>' + incCats.map(function (c) {
+        return '<div class="bar-row"><div class="head"><span>' + emoji(c) + ' ' + esc(c) + '</span><span class="num income">' + fmt(incByCat[c]) + ' ₪</span></div>' +
+          bar(incByCat[c], imax, 'inc') + '</div>';
       }).join('') + '</section>';
     }
 
@@ -394,10 +457,55 @@
       const cls = isExp(t) ? 'expense' : 'income';
       h += '<button type="button" class="tx" data-act="edit" data-v="' + esc(t.id) + '">' +
         '<span class="e" aria-hidden="true">' + emoji(t.cat) + '</span>' +
-        '<span class="main"><span class="t">' + esc(t.desc || t.cat) + '</span><span class="muted">' + esc(t.cat) + '</span></span>' +
+        '<span class="main"><span class="t">' + esc(t.desc || t.cat) + '</span><span class="muted">' + esc(t.cat) +
+        (t.pay === FIXED_MARK ? ', 🔁 קבועה' : '') + '</span></span>' +
         '<span class="amt ' + cls + '" dir="ltr">' + (isExp(t) ? '−' : '+') + fmt(t.amount) + ' ₪</span></button>';
     });
     return h;
+  }
+
+  function viewFixed() {
+    const list = (data.fixed || []).slice().sort(function (a, b) { return a.day - b.day; });
+    const total = sum(list);
+    let h = demoNote() + '<section class="card">' +
+      '<h2>הוצאות קבועות</h2>' +
+      '<p class="muted">דברים שיורדים כל חודש, כמו ספוטיפיי או חדר כושר. הם נרשמים לבד בהוצאות, ביום החיוב שלהם.</p>' +
+      (list.length ? '<p class="fixed-total">ביחד: <strong>' + fmt(total) + ' ₪</strong> בחודש</p>' : '') +
+      '<button type="button" class="btn" data-act="newFixed">➕ הוספת הוצאה קבועה</button>' +
+      '</section>';
+    if (!list.length) {
+      return h + '<p class="note">עוד אין הוצאות קבועות.</p>';
+    }
+    h += '<p class="note">לחצי על הוצאה קבועה כדי לשנות או למחוק</p>';
+    list.forEach(function (f) {
+      h += '<button type="button" class="tx" data-act="editFixed" data-v="' + esc(f.id) + '">' +
+        '<span class="e" aria-hidden="true">' + emoji(f.cat) + '</span>' +
+        '<span class="main"><span class="t">' + esc(f.name) + '</span>' +
+        '<span class="muted">כל חודש ב-' + f.day + (f.dayGiven ? '' : ' (ברירת מחדל)') + ', ' + esc(f.cat) + '</span></span>' +
+        '<span class="amt">' + fmt(f.amount) + ' ₪</span></button>';
+    });
+    return h;
+  }
+
+  function openFixed(id) {
+    const f = id ? (data.fixed || []).find(function (x) { return x.id === id; }) : null;
+    if (id && !f) return;
+    const cur = f ? f.cat : 'טלפון ומנויים';
+    const cats = data.categories.indexOf(cur) < 0 ? data.categories.concat([cur]) : data.categories;
+    $dlg.innerHTML = '<form method="dialog">' +
+      '<h2>' + (f ? 'עריכת הוצאה קבועה' : 'הוצאה קבועה חדשה') + '</h2>' +
+      '<label class="label" for="f-name">שם</label><input id="f-name" class="field" maxlength="40" autocomplete="off" placeholder="למשל: ספוטיפיי" value="' + esc(f ? f.name : '') + '">' +
+      '<label class="label" for="f-amount">סכום בחודש (₪)</label><input id="f-amount" class="field" inputmode="decimal" autocomplete="off" placeholder="למשל: 30" value="' + esc(f ? f.amount : '') + '">' +
+      '<label class="label" for="f-cat">קטגוריה</label><select id="f-cat" class="field">' +
+      cats.map(function (c) { return '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select>' +
+      '<label class="label" for="f-day">יום החיוב בחודש (לא חובה)</label>' +
+      '<input id="f-day" class="field" inputmode="numeric" autocomplete="off" placeholder="10" value="' + (f && f.dayGiven ? f.day : '') + '" aria-describedby="f-day-help">' +
+      '<p class="muted help" id="f-day-help">אם לא ממלאים, החיוב נרשם ב-10 לחודש. בחודש קצר, יום 29 עד 31 נרשם ביום האחרון של החודש.</p>' +
+      '<button type="button" class="btn" data-dlg="fsave" data-id="' + esc(f ? f.id : '') + '">' + (f ? 'שמירת השינויים' : 'הוספה') + '</button>' +
+      (f ? '<button type="button" class="btn danger" data-dlg="fremove" data-id="' + esc(f.id) + '">מחיקה</button>' : '') +
+      '<button type="button" class="btn secondary" data-dlg="close">ביטול</button>' +
+      '</form>';
+    $dlg.showModal();
   }
 
   function viewGoals() {
@@ -435,6 +543,7 @@
     else if (tab === 'summary') html = viewSummary();
     else if (tab === 'history') html = viewHistory();
     else if (tab === 'goals') html = viewGoals();
+    else if (tab === 'fixed') html = viewFixed();
     else html = viewAdd();
     $view.innerHTML = html;
 
@@ -542,7 +651,7 @@
     if (act === 'close') { $dlg.close(); return; }
     if (busy) return;
     const id = btn.dataset.id;
-    if (act === 'remove' && !btn.dataset.sure) {
+    if ((act === 'remove' || act === 'fremove') && !btn.dataset.sure) {
       btn.dataset.sure = '1';
       btn.textContent = 'בטוח? לחצי שוב כדי למחוק';
       return;
@@ -550,7 +659,29 @@
     busy = true;
     btn.disabled = true;
     try {
-      if (act === 'remove') {
+      if (act === 'fsave' || act === 'fremove') {
+        let s;
+        if (act === 'fremove') {
+          s = await api('removeFixed', { id: id });
+        } else {
+          const item = {
+            name: document.getElementById('f-name').value.trim(),
+            amount: parseAmount(document.getElementById('f-amount').value),
+            cat: document.getElementById('f-cat').value,
+            day: document.getElementById('f-day').value.trim(),
+          };
+          if (!item.name) throw new Error('צריך לכתוב שם, למשל ספוטיפיי');
+          if (!(item.amount > 0)) throw new Error('צריך סכום גדול מ-0');
+          if (item.day !== '' && !/^\d{1,2}$/.test(item.day)) throw new Error('יום החיוב צריך להיות מספר בין 1 ל-31');
+          if (item.day !== '') item.day = Number(item.day);
+          s = await api(id ? 'updateFixed' : 'addFixed', id ? { id: id, item: item } : { item: item });
+        }
+        const before = data.txs.length;
+        applyState(s);
+        const charged = data.txs.length - before;
+        toast(act === 'fremove' ? '🗑️ ההוצאה הקבועה נמחקה' :
+          (id ? '✓ עודכן' : '✓ נוספה') + (charged > 0 ? ' · החיוב של החודש נרשם' : ''));
+      } else if (act === 'remove') {
         await api('remove', { id: id });
         data.txs = data.txs.filter(function (t) { return t.id !== id; });
         toast('🗑️ נמחק');
@@ -574,8 +705,21 @@
     } catch (e) {
       busy = false;
       btn.disabled = false;
-      toast(errorText(e), true);
+      dialogError(errorText(e));
     }
+  }
+
+  /** הודעת שגיאה בתוך החלון הפתוח (כדי שלא תוסתר מאחוריו). */
+  function dialogError(msg) {
+    let el = $dlg.querySelector('.dlg-error');
+    if (!el) {
+      el = document.createElement('p');
+      el.className = 'dlg-error';
+      el.setAttribute('role', 'alert');
+      const firstBtn = $dlg.querySelector('.btn');
+      firstBtn.parentNode.insertBefore(el, firstBtn);
+    }
+    el.textContent = msg;
   }
 
   // ------------------------------------------------------------------
@@ -594,6 +738,8 @@
     else if (act === 'save') save(b);
     else if (act === 'month') { month = shiftMonth(month, Number(v)); render(); }
     else if (act === 'edit') openEdit(v);
+    else if (act === 'newFixed') openFixed(null);
+    else if (act === 'editFixed') openFixed(v);
     else if (act === 'saveGoals') saveGoals(b);
     else if (act === 'retry') refresh(false);
     else if (act === 'disconnect') { disconnect(); toast('נותק'); }

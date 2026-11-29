@@ -219,6 +219,25 @@ main:focus { outline: none; }
 .bar i { display: block; height: 100%; background: var(--rose); border-radius: 99px; }
 .delta { font-size: 13px; color: var(--muted); margin-top: 2px; }
 
+.fixed-note { margin: 14px 0 0; }
+.card.small h2 { font-size: 16px; }
+.card.small .bar-row { margin: 8px 0; font-size: 15px; }
+.num.income { color: var(--income); }
+.bar i.inc { background: #8fcfb3; }
+
+/* --- הוצאות קבועות --- */
+.fixed-total { margin: 4px 0 0; font-size: 17px; }
+.help { margin: 6px 0 0; font-size: 14px; }
+.dlg-error {
+  margin: 14px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fde4ea;
+  color: var(--expense);
+  font-weight: 700;
+  font-size: 15px;
+}
+
 ol.toplist { list-style: none; margin: 0; padding: 0; }
 ol.toplist li { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; border-top: 1px solid var(--blush); }
 ol.toplist li:first-child { border-top: 0; padding-top: 0; }
@@ -261,7 +280,7 @@ ol.toplist li:first-child { border-top: 0; padding-top: 0; }
   left: 0;
   right: 0;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(5, 1fr);
   background: var(--paper);
   padding-bottom: env(safe-area-inset-bottom);
   border-top: 1px solid var(--blush-deep);
@@ -275,7 +294,7 @@ ol.toplist li:first-child { border-top: 0; padding-top: 0; }
   align-items: center;
   justify-content: center;
   gap: 2px;
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--muted);
   cursor: pointer;
   position: relative;
