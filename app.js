@@ -395,6 +395,7 @@
     const list = txsOf(month).slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     let h = demoNote() + monthNav();
     if (!list.length) return h + '<p class="card center muted">לא נרשם כלום בחודש הזה.</p>';
+    h += '<p class="muted center">👆 לחצי על רישום כדי לערוך או למחוק</p>';
     let lastDay = '';
     list.forEach(function (t) {
       if (t.date !== lastDay) {
