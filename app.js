@@ -68,7 +68,11 @@
     const r = Math.round(Number(n) || 0);
     return (r < 0 ? '-' : '') + String(Math.abs(r)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
-  function emoji(cat) { return EMOJI[cat] || '•'; }
+  function emoji(cat) { return (data && data.catEmoji && data.catEmoji[cat]) || EMOJI[cat] || '•'; }
+
+  // צבעי התרשים: גוונים של ורוד, שזיף וזהב, מספיק שונים זה מזה
+  const CHART_COLORS = ['#d6336c', '#3a2531', '#f28ab0', '#a1456f', '#f0a63c', '#7d6b75', '#e8b4c8'];
+  const CHART_REST = '#cdb6c0';
   function parseAmount(s) {
     const t = String(s || '').replace(/[^\d.,]/g, '').replace(/,(?=\d{3}(?!\d))/g, '').replace(',', '.');
     const v = Number(t);
@@ -161,7 +165,7 @@
 
   function applyState(s) {
     data = {
-      categories: s.categories, incomeCategories: s.incomeCategories, goals: s.goals || {},
+      categories: s.categories, incomeCategories: s.incomeCategories, goals: s.goals || {}, catEmoji: s.catEmoji || {},
       fixed: s.fixed || [], txs: s.txs || [],
     };
     saveCache();
@@ -247,6 +251,38 @@
       if (typeof c === 'string') return Promise.reject(new Error(c));
       if (action === 'addFixed') s.fixed.push(Object.assign({ id: Math.random().toString(36).slice(2, 10), last: '' }, c));
       else Object.assign(s.fixed.find(function (f) { return f.id === p.id; }), c);
+      return fullState();
+    }
+    if (!s.catEmoji) s.catEmoji = {};
+    const catError = function (name) {
+      if (!name) return 'צריך שם לקטגוריה';
+      if (name === TOTAL || s.incomeCategories.indexOf(name) >= 0 || name === 'לא מסווג') return 'השם הזה שמור. בחרי שם אחר';
+      return '';
+    };
+    if (action === 'addCategory') {
+      const name = String(p.item.name || '').trim().slice(0, 30);
+      const err = catError(name) || (s.categories.indexOf(name) >= 0 ? 'כבר יש קטגוריה בשם הזה' : '');
+      if (err) return Promise.reject(new Error(err));
+      s.categories.push(name);
+      if (p.item.emoji) s.catEmoji[name] = p.item.emoji;
+      return fullState();
+    }
+    if (action === 'updateCategory') {
+      const old = p.name;
+      const name = String(p.item.name || '').trim().slice(0, 30);
+      const err = catError(name) || (name !== old && s.categories.indexOf(name) >= 0 ? 'כבר יש קטגוריה בשם הזה' : '');
+      if (err) return Promise.reject(new Error(err));
+      s.categories = s.categories.map(function (c) { return c === old ? name : c; });
+      delete s.catEmoji[old];
+      if (p.item.emoji) s.catEmoji[name] = p.item.emoji;
+      s.txs.forEach(function (t) { if (t.cat === old) t.cat = name; });
+      s.fixed.forEach(function (f) { if (f.cat === old) f.cat = name; });
+      return fullState();
+    }
+    if (action === 'removeCategory') {
+      if (s.categories.length <= 1) return Promise.reject(new Error('חייבת להישאר לפחות קטגוריה אחת'));
+      s.categories = s.categories.filter(function (c) { return c !== p.name; });
+      delete s.catEmoji[p.name];
       return fullState();
     }
     if (action === 'removeFixed') {
@@ -369,7 +405,7 @@
           ? 'נשארו <strong>' + fmt(left) + ' ₪</strong> מתוך יעד של ' + fmt(goal) + ' ₪'
           : 'עברת את היעד ב-<strong>' + fmt(-left) + ' ₪</strong> (יעד: ' + fmt(goal) + ' ₪)') + '</div>';
     } else if (isCurrent) {
-      h += '<div class="hero-goal">אפשר לקבוע יעד חודשי בלשונית "יעד"</div>';
+      h += '<div class="hero-goal">אפשר לקבוע יעד חודשי בלשונית "הגדרות"</div>';
     }
     return h + '</section>';
   }
@@ -407,13 +443,9 @@
 
     const cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
     if (cats.length) {
-      const max = byCat[cats[0]];
       const fixedSum = sum(curExp.filter(function (t) { return t.pay === FIXED_MARK; }));
-      h += '<section class="card"><h2>לאן הלך הכסף</h2>' + cats.map(function (c) {
-        const d = !isCurrent && prevByCat[c] ? '<div class="delta">' + deltaText(byCat[c], prevByCat[c], 'מהחודש הקודם') + '</div>' : '';
-        return '<div class="bar-row"><div class="head"><span>' + emoji(c) + ' ' + esc(c) + '</span><span class="num">' + fmt(byCat[c]) + ' ₪</span></div>' +
-          bar(byCat[c], max) + d + '</div>';
-      }).join('') +
+      h += '<section class="card"><h2>לאן הלך הכסף</h2>' + donut(cats, byCat, exp) +
+        legend(cats, byCat, exp, isCurrent ? null : prevByCat) +
         (fixedSum ? '<p class="muted fixed-note">🔁 מתוכן הוצאות קבועות: ' + fmt(fixedSum) + ' ₪</p>' : '') +
         '</section>';
     }
@@ -435,6 +467,49 @@
       }).join('') + '</ol></section>';
     }
     return h;
+  }
+
+  /** 7 הקטגוריות הגדולות מקבלות צבע משלהן, והשאר מאוחדות ל"שאר". */
+  function chartSlices(cats, byCat) {
+    const main = cats.slice(0, CHART_COLORS.length);
+    const slices = main.map(function (c, i) { return { label: c, value: byCat[c], color: CHART_COLORS[i], cats: [c] }; });
+    const rest = cats.slice(CHART_COLORS.length);
+    if (rest.length) {
+      slices.push({ label: 'שאר הקטגוריות', value: rest.reduce(function (s, c) { return s + byCat[c]; }, 0), color: CHART_REST, cats: rest });
+    }
+    return slices;
+  }
+
+  /** תרשים עוגה (טבעת) בלי ספריות: כל פרוסה היא קשת של עיגול. */
+  function donut(cats, byCat, total) {
+    const slices = chartSlices(cats, byCat);
+    const R = 15.9155; // היקף של 100, כך שאחוזים = אורך הקשת
+    let offset = 25;   // מתחילים מלמעלה
+    const arcs = slices.map(function (s) {
+      const pctv = total > 0 ? s.value / total * 100 : 0;
+      const arc = '<circle cx="21" cy="21" r="' + R + '" fill="none" stroke="' + s.color + '" stroke-width="6.5"' +
+        ' stroke-dasharray="' + Math.max(0, pctv - (slices.length > 1 ? 0.6 : 0)).toFixed(2) + ' ' + (100 - pctv + (slices.length > 1 ? 0.6 : 0)).toFixed(2) + '"' +
+        ' stroke-dashoffset="' + offset.toFixed(2) + '"></circle>';
+      offset -= pctv;
+      return arc;
+    }).join('');
+    const label = slices.map(function (s) { return s.label + ' ' + Math.round(s.value / total * 100) + '%'; }).join(', ');
+    return '<div class="donut"><svg viewBox="0 0 42 42" role="img" aria-label="' + esc('חלוקת ההוצאות: ' + label) + '">' +
+      '<circle cx="21" cy="21" r="' + R + '" fill="none" stroke="#f6d3dd" stroke-width="6.5"></circle>' + arcs +
+      '<text x="21" y="20.5" text-anchor="middle" font-size="5.2" font-weight="800" fill="#241a20">' + fmt(total) + '</text>' +
+      '<text x="21" y="26.5" text-anchor="middle" font-size="3.4" fill="#6f5a64">ש״ח</text>' +
+      '</svg></div>';
+  }
+
+  function legend(cats, byCat, total, prevByCat) {
+    return '<ul class="legend">' + chartSlices(cats, byCat).map(function (s) {
+      const d = prevByCat && s.cats.length === 1 && prevByCat[s.label]
+        ? '<span class="delta">' + deltaText(s.value, prevByCat[s.label], 'מהחודש הקודם') + '</span>' : '';
+      return '<li><i class="dot" data-c="' + s.color + '" aria-hidden="true"></i>' +
+        '<span class="lname">' + (s.cats.length === 1 ? emoji(s.label) + ' ' : '') + esc(s.label) + d + '</span>' +
+        '<span class="pct">' + Math.round(s.value / total * 100) + '%</span>' +
+        '<span class="num">' + fmt(s.value) + ' ₪</span></li>';
+    }).join('') + '</ul>';
   }
 
   function deltaText(v, p, suffix) {
@@ -508,6 +583,31 @@
     $dlg.showModal();
   }
 
+  const EMOJI_CHOICES = ['🍔', '☕', '🛒', '👕', '👟', '💅', '💄', '📦', '🚌', '⛽', '🎉', '🎬', '📱', '🎧', '🏋️', '💊', '📚', '🎁', '✈️', '🐶', '🏠', '💡', '🔹', '⭐'];
+
+  function openCategory(name) {
+    const isNew = name === null;
+    if (!isNew && data.categories.indexOf(name) < 0) return;
+    const cur = isNew ? '' : (data.catEmoji[name] || EMOJI[name] || '');
+    $dlg.innerHTML = '<form method="dialog">' +
+      '<h2>' + (isNew ? 'קטגוריה חדשה' : 'עריכת קטגוריה') + '</h2>' +
+      '<label class="label" for="c-name">שם</label>' +
+      '<input id="c-name" class="field" maxlength="30" autocomplete="off" placeholder="למשל: טיפוח" value="' + esc(isNew ? '' : name) + '">' +
+      '<span class="label" id="c-emoji-l">אימוג\'י</span>' +
+      '<div class="emojis" role="radiogroup" aria-labelledby="c-emoji-l">' +
+      EMOJI_CHOICES.map(function (e) {
+        return '<button type="button" class="emo" role="radio" aria-checked="' + (e === cur) + '" data-emo="' + e + '" aria-label="' + e + '">' + e + '</button>';
+      }).join('') + '</div>' +
+      (isNew ? '' : '<p class="muted help">שינוי שם משנה גם את כל ההוצאות שכבר נרשמו בקטגוריה הזו.</p>') +
+      '<button type="button" class="btn" data-dlg="csave" data-id="' + esc(isNew ? '' : name) + '">' + (isNew ? 'הוספה' : 'שמירת השינויים') + '</button>' +
+      (isNew ? '' : '<button type="button" class="btn danger" data-dlg="cremove" data-id="' + esc(name) + '">מחיקה</button>' +
+        '<p class="muted help">מחיקה רק מורידה את הקטגוריה מהרשימה. הוצאות שכבר נרשמו בה נשארות.</p>') +
+      '<button type="button" class="btn secondary" data-dlg="close">ביטול</button>' +
+      '</form>';
+    $dlg.dataset.emoji = cur;
+    $dlg.showModal();
+  }
+
   function viewGoals() {
     const goal = data.goals[TOTAL] || '';
     return demoNote() + heroCard(monthOf(todayStr()), true) +
@@ -517,8 +617,17 @@
       '<label class="amount small"><input id="goal" inputmode="numeric" autocomplete="off" placeholder="למשל 3000" aria-label="יעד חודשי בשקלים" value="' + esc(goal) + '"><span aria-hidden="true">₪</span></label>' +
       '<button type="button" class="btn" data-act="saveGoals">שמירת היעד</button>' +
       '</section>' +
+      '<section class="card">' +
+      '<h2>הקטגוריות שלי</h2>' +
+      '<p class="muted">לחצי על קטגוריה כדי לשנות לה שם או אימוג\'י, או כדי למחוק אותה.</p>' +
+      '<div class="catlist">' + data.categories.map(function (c) {
+        return '<button type="button" class="catrow" data-act="editCat" data-v="' + esc(c) + '">' +
+          '<span class="ce" aria-hidden="true">' + emoji(c) + '</span><span>' + esc(c) + '</span><span class="chev" aria-hidden="true">‹</span></button>';
+      }).join('') + '</div>' +
+      '<button type="button" class="btn secondary" data-act="newCat">➕ קטגוריה חדשה</button>' +
+      '</section>' +
       '<section class="card quiet">' +
-      '<h2>הגדרות</h2>' +
+      '<h2>חיבור</h2>' +
       '<p class="muted">' + (cfg.api === 'demo' ? 'מצב הדגמה (בלי גוגל).' : 'מחובר לטבלה שלך בגוגל.') + '</p>' +
       '<button type="button" class="btn secondary" data-act="disconnect">' + (cfg.api === 'demo' ? 'יציאה ממצב הדגמה' : 'ניתוק מהמכשיר הזה') + '</button>' +
       '</section>';
@@ -548,6 +657,7 @@
     $view.innerHTML = html;
 
     $view.querySelectorAll('i[data-w]').forEach(function (el) { el.style.width = el.dataset.w + '%'; });
+    $view.querySelectorAll('[data-c]').forEach(function (el) { el.style.background = el.dataset.c; });
 
     if (focusKey) {
       const parts = focusKey.split('|');
@@ -651,7 +761,7 @@
     if (act === 'close') { $dlg.close(); return; }
     if (busy) return;
     const id = btn.dataset.id;
-    if ((act === 'remove' || act === 'fremove') && !btn.dataset.sure) {
+    if ((act === 'remove' || act === 'fremove' || act === 'cremove') && !btn.dataset.sure) {
       btn.dataset.sure = '1';
       btn.textContent = 'בטוח? לחצי שוב כדי למחוק';
       return;
@@ -659,7 +769,19 @@
     busy = true;
     btn.disabled = true;
     try {
-      if (act === 'fsave' || act === 'fremove') {
+      if (act === 'csave' || act === 'cremove') {
+        let s;
+        if (act === 'cremove') {
+          s = await api('removeCategory', { name: id });
+        } else {
+          const item = { name: document.getElementById('c-name').value.trim(), emoji: $dlg.dataset.emoji || '' };
+          if (!item.name) throw new Error('צריך לכתוב שם לקטגוריה');
+          s = await api(id ? 'updateCategory' : 'addCategory', id ? { name: id, item: item } : { item: item });
+        }
+        applyState(s);
+        if (form.cat && data.categories.indexOf(form.cat) < 0 && data.incomeCategories.indexOf(form.cat) < 0) form.cat = '';
+        toast(act === 'cremove' ? '🗑️ הקטגוריה נמחקה' : (id ? '✓ הקטגוריה עודכנה' : '✓ הקטגוריה נוספה'));
+      } else if (act === 'fsave' || act === 'fremove') {
         let s;
         if (act === 'fremove') {
           s = await api('removeFixed', { id: id });
@@ -739,6 +861,8 @@
     else if (act === 'month') { month = shiftMonth(month, Number(v)); render(); }
     else if (act === 'edit') openEdit(v);
     else if (act === 'newFixed') openFixed(null);
+    else if (act === 'newCat') openCategory(null);
+    else if (act === 'editCat') openCategory(v);
     else if (act === 'editFixed') openFixed(v);
     else if (act === 'saveGoals') saveGoals(b);
     else if (act === 'retry') refresh(false);
@@ -776,6 +900,13 @@
   });
 
   $dlg.addEventListener('click', function (ev) {
+    const emo = ev.target.closest('[data-emo]');
+    if (emo) {
+      const pick = emo.getAttribute('aria-checked') === 'true' ? '' : emo.dataset.emo;
+      $dlg.dataset.emoji = pick;
+      $dlg.querySelectorAll('[data-emo]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.emo === pick)); });
+      return;
+    }
     const b = ev.target.closest('[data-dlg]');
     if (b && !b.disabled) dialogAction(b);
   });

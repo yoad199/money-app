@@ -225,6 +225,53 @@ main:focus { outline: none; }
 .num.income { color: var(--income); }
 .bar i.inc { background: #8fcfb3; }
 
+/* --- תרשים עוגה --- */
+.donut { width: 190px; margin: 4px auto 10px; }
+.donut svg { display: block; width: 100%; height: auto; }
+.legend { list-style: none; margin: 0; padding: 0; }
+.legend li {
+  display: grid;
+  grid-template-columns: 14px 1fr auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-top: 1px solid var(--blush);
+}
+.legend li:first-child { border-top: 0; }
+.legend .dot { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.legend .lname { min-width: 0; display: flex; flex-direction: column; }
+.legend .pct { color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+.legend .num { min-width: 64px; text-align: left; }
+
+/* --- הקטגוריות שלי --- */
+.catlist { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; }
+.catrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: right;
+  border: 1.5px solid var(--blush-deep);
+  background: var(--paper);
+  border-radius: 14px;
+  padding: 10px 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+.catrow .ce { font-size: 20px; width: 26px; text-align: center; }
+.catrow span:nth-child(2) { flex: 1; font-weight: 700; }
+.catrow .chev { color: var(--muted); font-size: 20px; }
+.emojis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.emo {
+  border: 1.5px solid var(--blush-deep);
+  background: var(--paper);
+  border-radius: 12px;
+  font-size: 22px;
+  height: 46px;
+  cursor: pointer;
+}
+.emo[aria-checked="true"] { border-color: var(--ink); background: var(--blush); box-shadow: inset 0 0 0 1px var(--ink); }
+
 /* --- הוצאות קבועות --- */
 .fixed-total { margin: 4px 0 0; font-size: 17px; }
 .help { margin: 6px 0 0; font-size: 14px; }
