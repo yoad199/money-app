@@ -25,6 +25,7 @@
   let month = monthOf(todayStr());
   let form = freshForm();
   let busy = false;
+  let loadError = '';
 
   // ------------------------------------------------------------------
   //  כלים קטנים
@@ -140,6 +141,7 @@
   }
 
   async function refresh(showToast) {
+    if (loadError) { loadError = ''; render(); }
     try {
       const s = await api('state');
       data = { categories: s.categories, incomeCategories: s.incomeCategories, payments: s.payments, goals: s.goals || {}, txs: s.txs || [] };
@@ -149,11 +151,12 @@
     } catch (e) {
       toast(errorText(e), true);
       if (e && e.message === 'auth') disconnect();
-      else if (!data) render();
+      else if (!data) { loadError = errorText(e); render(); }
     }
   }
 
   function disconnect() {
+    loadError = '';
     localStorage.removeItem(LS_CFG);
     localStorage.removeItem(LS_CACHE);
     cfg = null;
@@ -256,7 +259,13 @@
   }
 
   function viewLoading() {
-    return '<p class="card center muted">טוען…</p>';
+    if (!loadError) return '<p class="card center muted">טוען…</p>';
+    return '<section class="card">' +
+      '<h2>לא הצלחנו לטעון את הנתונים</h2>' +
+      '<p class="muted">' + esc(loadError) + '</p>' +
+      '<button type="button" class="btn" data-act="retry">נסי שוב</button>' +
+      '<button type="button" class="btn secondary" data-act="disconnect">חיבור עם קישור אחר</button>' +
+      '</section>';
   }
 
   function viewAdd() {
@@ -582,6 +591,7 @@
     else if (act === 'month') { month = shiftMonth(month, Number(v)); render(); }
     else if (act === 'edit') openEdit(v);
     else if (act === 'saveGoals') saveGoals(b);
+    else if (act === 'retry') refresh(false);
     else if (act === 'disconnect') { disconnect(); toast('נותק'); }
     else if (act === 'demo') { cfg = { api: 'demo', k: 'demo' }; localStorage.setItem(LS_CFG, JSON.stringify(cfg)); refresh(false); }
     else if (act === 'connect') {
