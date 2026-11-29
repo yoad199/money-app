@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="he" dir="rtl" translate="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="google" content="notranslate">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6d3dd">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="מדריך התקנה לאפליקציה הכסף שלי: צעד אחרי צעד.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <title>הכסף שלי: מדריך התקנה</title>
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="guide.css">
+</head>
+<body>
+<main>
+
+  <header class="hero">
+    <img src="apple-touch-icon.png" alt="" width="64" height="64">
+    <h1>היי רוני, בואי נתקין את "הכסף שלי" 💸</h1>
+    <p>עושים את זה <strong>פעם אחת</strong>, בערך 20 דקות. אחרי זה הכל עובד רק מהאייפון.</p>
+    <ul class="need">
+      <li>💻 מחשב כלשהו עם Chrome, רק להתקנה</li>
+      <li>📧 הג'ימייל שלך</li>
+      <li>📱 האייפון שלך</li>
+    </ul>
+    <p class="private">🔒 כל המידע נשמר <strong>רק בגוגל שלך</strong>. אף אחד אחר לא רואה אותו.</p>
+  </header>
+
+  <nav class="toc" aria-label="שלבים">
+    <a href="#part1">1. במחשב</a>
+    <a href="#part2">2. באייפון</a>
+    <a href="#part3">3. הגדרות ראשונות</a>
+    <a href="#daily">איך משתמשים</a>
+    <a href="#help">אם משהו לא עובד</a>
+  </nav>
+
+  <!-- ===================== חלק 1 ===================== -->
+  <section id="part1" class="part">
+    <h2><span class="badge">1</span> במחשב <small>כ-15 דקות</small></h2>
+
+    <ol class="steps">
+      <li>
+        <h3>פותחים טבלה חדשה</h3>
+        <p>פתחי את <b>Chrome</b> ותוודאי שאת מחוברת <b>לג'ימייל שלך</b>.</p>
+        <p>בשורת הכתובת למעלה כתבי <code dir="ltr">sheets.new</code> ולחצי Enter. תיפתח טבלה ריקה.</p>
+        <p>לחצי על השם למעלה ("גיליון ללא שם") וקראי לה <b>הכסף שלי</b>.</p>
+      </li>
+
+      <li>
+        <h3>מעתיקים את הקוד</h3>
+        <p>לחצי על הכפתור. הקוד יועתק לבד:</p>
+        <button type="button" class="copy" id="copyCode">📋 העתקת הקוד</button>
+        <p class="copy-status" id="copyStatus" role="status" aria-live="polite"></p>
+        <p class="small">אם הכפתור לא עובד: <a href="code.gs" download>הורדת הקוד כקובץ</a>, פתחי אותו ב-Notepad והעתיקי הכל (Ctrl+A ואז Ctrl+C).</p>
+      </li>
+
+      <li>
+        <h3>מדביקים את הקוד בגוגל</h3>
+        <p>בתפריט של הטבלה לחצי <span class="ui">תוספים</span> ואז <span class="ui">Apps Script</span>. תיפתח לשונית חדשה עם קוד.</p>
+        <p>לחצי בתוך הקוד, מחקי הכל (<kbd>Ctrl</kbd>+<kbd>A</kbd> ואז <kbd>Delete</kbd>) והדביקי (<kbd>Ctrl</kbd>+<kbd>V</kbd>).</p>
+        <p>שמרי עם <kbd>Ctrl</kbd>+<kbd>S</kbd>. אם למעלה עדיין כתוב "שינויים שלא נשמרו", זה לא נשמר.</p>
+      </li>
+
+      <li>
+        <h3>מפרסמים</h3>
+        <p>לחצי על הכפתור הכחול <span class="ui">לפריסה</span> ואז <span class="ui">פריסה חדשה</span>.</p>
+        <p>ליד "בחירת סוג" לחצי על גלגל השיניים ⚙️ ובחרי <span class="ui">אפליקציית אינטרנט</span>.</p>
+        <div class="box">
+          <p><b>לבצע בתור:</b> <span class="ui">עצמי</span></p>
+          <p><b>למי יש גישה:</b> <span class="ui">כולם</span></p>
+        </div>
+        <p>לחצי <span class="ui">לפריסה</span>.</p>
+      </li>
+
+      <li>
+        <h3>מאשרים לגוגל <span class="tag">חשוב</span></h3>
+        <p>לחצי <span class="ui">הרשאת גישה</span> ובחרי את החשבון שלך.</p>
+        <div class="box warn">
+          <p>⚠️ תופיע אזהרה: <b dir="ltr">Google hasn't verified this app</b>. <b>זה תקין.</b> זה קוד שהכנו בשבילך, לא של חברה.</p>
+          <p>לחצי <span class="ui" dir="ltr">Advanced</span> (מתקדם), ואז <span class="ui" dir="ltr">Go to ... (unsafe)</span>.</p>
+        </div>
+        <div class="box key">
+          <p>👉 במסך עם רשימת ההרשאות סמני <b>"בחירת הכול"</b>. אם אחת לא מסומנת, האפליקציה לא תעבוד.</p>
+        </div>
+        <p>לחצי <span class="ui">המשך</span>.</p>
+      </li>
+
+      <li>
+        <h3>מעתיקים את הכתובת</h3>
+        <p>תופיע <b>כתובת URL</b> שמסתיימת ב-<code dir="ltr">/exec</code>. לחצי <span class="ui">העתקה</span> שמתחתיה (ההעתקה השנייה, לא של "מזהה פריסה"), ואז <span class="ui">סיום</span>.</p>
+      </li>
+
+      <li>
+        <h3>מדביקים את הכתובת בקוד</h3>
+        <p>בראש הקוד (שורה 8) יש שורה כזו:</p>
+        <pre dir="ltr">const WEBAPP_URL = '<mark>הדביקי_כאן_את_הכתובת</mark>';</pre>
+        <p>סמני בעכבר <b>רק את המילים המסומנות</b> (בלי הגרשיים) והדביקי במקומן (<kbd>Ctrl</kbd>+<kbd>V</kbd>). זה צריך להיראות כך:</p>
+        <pre dir="ltr">const WEBAPP_URL = 'https://script.google.com/macros/s/.../exec';</pre>
+        <p>שמרי עם <kbd>Ctrl</kbd>+<kbd>S</kbd>.</p>
+      </li>
+
+      <li>
+        <h3>מפעילים</h3>
+        <p>בסרגל העליון, ליד <span class="ui">הפעלה</span>, יש רשימה עם שם. פתחי אותה ובחרי <b>setup</b>.</p>
+        <p class="small">⚠️ ודאי שכתוב <b>setup</b>. אם כתוב משהו אחר (כמו doGet), תופעל פונקציה אחרת.</p>
+        <p>לחצי <span class="ui">הפעלה</span>. אם מבקשים שוב אישור, אשרי כמו בשלב 5, עם <b>"בחירת הכול"</b>.</p>
+        <p>למטה ייפתח <b>יומן ביצוע</b>. אמורה להופיע בו השורה: <b>✅ ההתקנה הושלמה!</b></p>
+      </li>
+
+      <li>
+        <h3>רענון אחרון</h3>
+        <p><span class="ui">לפריסה</span> ← <span class="ui">ניהול פריסות</span> ← העיפרון ✏️ ← ב"גרסה" בחרי <span class="ui">גרסה חדשה</span> ← <span class="ui">לפריסה</span>.</p>
+        <p class="small">⚠️ לא "פריסה חדשה". רק "ניהול פריסות".</p>
+      </li>
+    </ol>
+
+    <p class="done">🎉 סיימת עם המחשב. אפשר לסגור אותו. במייל שלך מחכה הודעה: <b>"🔑 הקישור האישי שלך לאפליקציה"</b>.</p>
+  </section>
+
+  <!-- ===================== חלק 2 ===================== -->
+  <section id="part2" class="part">
+    <h2><span class="badge">2</span> באייפון <small>כ-2 דקות</small></h2>
+    <ol class="steps">
+      <li>
+        <h3>פותחים את הקישור</h3>
+        <p>פתחי את המייל <b>"🔑 הקישור האישי שלך"</b>. אם אין, בדקי גם בספאם ובקידומי מכירות.</p>
+        <p><b>לחיצה ארוכה</b> על "לפתיחת האפליקציה" ← <span class="ui">העתק קישור</span>.</p>
+        <p>פתחי <b>Safari</b>, הדביקי בשורת הכתובת ולחצי <span class="ui">עבור</span>.</p>
+      </li>
+      <li>
+        <h3>מוסיפים למסך הבית</h3>
+        <p>לחצי על כפתור השיתוף (ריבוע עם חץ למעלה ⬆️) ← גללי ← <span class="ui">הוסף למסך הבית</span> ← <span class="ui">הוסף</span>.</p>
+        <p>במסך הבית יופיע אייקון בשם <b>הכסף שלי</b>. מעכשיו פותחים רק ממנו.</p>
+        <p class="small">אם בפתיחה הראשונה מופיע "ברוכה הבאה", הדביקי את הקישור (הוא עדיין מועתק) ולחצי <span class="ui">חיבור</span>.</p>
+      </li>
+    </ol>
+    <div class="box key">
+      <p>🔒 <b>הקישור האישי הוא כמו סיסמה.</b> לא שולחים אותו לאף אחד.</p>
+    </div>
+  </section>
+
+  <!-- ===================== חלק 3 ===================== -->
+  <section id="part3" class="part">
+    <h2><span class="badge">3</span> הגדרות ראשונות <small>כ-3 דקות</small></h2>
+    <ol class="steps">
+      <li>
+        <h3>יעד חודשי</h3>
+        <p>בלשונית <span class="ui">⚙️ הגדרות</span>: כמה מקסימום את רוצה להוציא בחודש, על הכל ביחד.</p>
+      </li>
+      <li>
+        <h3>הוצאות קבועות</h3>
+        <p>בלשונית <span class="ui">🔁 קבועות</span> הוסיפי מה שיורד כל חודש, כמו ספוטיפיי או חבילת סלולר.</p>
+        <p>יום החיוב לא חובה. <b>אם לא כותבים, החיוב נרשם ב-10 לחודש.</b> מכאן זה נרשם לבד כל חודש.</p>
+      </li>
+      <li>
+        <h3>קטגוריות (אם רוצה)</h3>
+        <p>ב<span class="ui">⚙️ הגדרות</span> ← "הקטגוריות שלי" אפשר להוסיף, לשנות שם ואימוג'י, או למחוק.</p>
+      </li>
+    </ol>
+  </section>
+
+  <!-- ===================== שימוש ===================== -->
+  <section id="daily" class="part dark">
+    <h2>איך משתמשים כל יום</h2>
+    <div class="howto">
+      <p class="big">קנית משהו? <b>5 שניות:</b></p>
+      <ol class="flat">
+        <li>פותחים את האפליקציה</li>
+        <li>כותבים סכום</li>
+        <li>לוחצים על קטגוריה</li>
+        <li><b>שמירה</b> ✓</li>
+      </ol>
+      <p>נכנסה משכורת? לוחצים <b>הכנסה</b> למעלה, וזה אותו דבר.</p>
+      <p>טעית? בלשונית <b>היסטוריה</b> לוחצים על הרישום ומתקנים או מוחקים.</p>
+    </div>
+    <h3>מה קורה לבד</h3>
+    <ul class="auto">
+      <li>🔁 ההוצאות הקבועות נרשמות כל חודש ביום החיוב</li>
+      <li>📊 <b>ב-15 לחודש</b> מגיע מייל: כמה יצא עד עכשיו, וכמה נשאר ליום</li>
+      <li>📆 <b>ב-1 לחודש</b> מגיע מייל: סיכום החודש, ואם עמדת ביעד</li>
+    </ul>
+  </section>
+
+  <!-- ===================== עזרה ===================== -->
+  <section id="help" class="part">
+    <h2>אם משהו לא עובד</h2>
+    <details>
+      <summary>ב-setup מופיעה שגיאה "צריך להדביק... /exec"</summary>
+      <p>בדקי שהדבקת את הכתובת בשורה 8, בין שני הגרשיים, ושמרת עם Ctrl+S. אז הפעילי שוב setup.</p>
+    </details>
+    <details>
+      <summary>שגיאה "אין לך הרשאה להתקשר אל..."</summary>
+      <p>לא כל ההרשאות אושרו. ליד "הפעלה" בחרי <b>sendTestEmails</b> ולחצי הפעלה. באישור סמני <b>"בחירת הכול"</b>. אחרי זה עשי שוב את שלב 9 (רענון אחרון).</p>
+    </details>
+    <details>
+      <summary>המייל עם הקישור לא הגיע</summary>
+      <p>בדקי בספאם ובקידומי מכירות. אפשר גם להפעיל שוב <b>setup</b>, וישלח מייל חדש.</p>
+    </details>
+    <details>
+      <summary>באפליקציה כתוב "אין חיבור לשרת"</summary>
+      <p>בדקי שיש אינטרנט ולחצי ⟳ למעלה, או "נסי שוב".</p>
+    </details>
+    <details>
+      <summary>הקישור האישי הגיע בטעות למישהו</summary>
+      <p>בגוגל, בעורך הקוד, בחרי <b>newLink</b> ולחצי הפעלה. הקישור הישן יפסיק לעבוד, ויגיע אלייך מייל עם קישור חדש.</p>
+    </details>
+    <p class="small center">ואם נתקעת, פשוט תכתבי ליועד 🙂</p>
+  </section>
+
+</main>
+<script src="guide.js"></script>
+</body>
+</html>
