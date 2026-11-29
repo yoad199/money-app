@@ -14,6 +14,8 @@ const APP_URL = 'https://yoad199.github.io/money-app/';
 // ---------- הגדרות ----------
 const TZ = 'Asia/Jerusalem';
 const MIDMONTH_DAY = 15;         // באיזה יום נשלח סיכום אמצע החודש
+const INCOME_LIMIT_PCT = 80;     // הגבול: כמה אחוז מההכנסה מותר להוציא (מעל זה: אדום)
+const INCOME_WARN_PCT = 60;      // מכאן מתחיל צהוב (מתקרבים לגבול)
 const SUMMARY_HOUR = 9;          // שעת שליחת הסיכומים (ב-15 וב-1 לחודש)
 const HISTORY_DAYS = 400;        // כמה ימים אחורה האפליקציה מקבלת
 
@@ -586,6 +588,23 @@ function goalLines_(byCat, totalExp, goals, isFinal) {
   return lines;
 }
 
+/**
+ * כמה מההכנסה כבר יצא, בצבע:
+ * ירוק מתחת ל-60%, צהוב מ-60% עד 80%, ואדום מ-80% ומעלה (הגבול).
+ */
+function incomeStatus_(exp, inc) {
+  if (!(inc > 0)) {
+    return { pct: null, level: '', icon: '⚪', text: '⚪ עוד לא נרשמה הכנסה החודש, אז אין למה להשוות.' };
+  }
+  const pct = Math.round(exp / inc * 100);
+  const level = pct >= INCOME_LIMIT_PCT ? 'red' : pct >= INCOME_WARN_PCT ? 'yellow' : 'green';
+  const icon = level === 'red' ? '🔴' : level === 'yellow' ? '🟡' : '🟢';
+  const msg = level === 'red' ? 'עברת את הגבול של ' + INCOME_LIMIT_PCT + '% מההכנסה'
+    : level === 'yellow' ? 'מתקרבת לגבול של ' + INCOME_LIMIT_PCT + '% מההכנסה'
+      : 'רחוק מהגבול של ' + INCOME_LIMIT_PCT + '% מההכנסה';
+  return { pct: pct, level: level, icon: icon, text: icon + ' יצאו ' + pct + '% מההכנסה: ' + msg };
+}
+
 /** כמה ימים נשארו בחודש, כולל היום. */
 function daysLeftInMonth_(key, now) {
   const y = Number(key.slice(0, 4));
@@ -616,6 +635,7 @@ function buildMonthSummary(txs, key, goals, isFinal, now) {
   lines.push('💰 נכנס: ' + fmt(inc) + ' ₪');
   lines.push('💸 יצא: ' + fmt(exp) + ' ₪' + (isFinal ? cmpPrev_(exp, prevExp) : ''));
   lines.push((inc - exp >= 0 ? '✅' : '🔻') + ' נשאר: ' + fmt(inc - exp) + ' ₪');
+  lines.push(incomeStatus_(exp, inc).text);
   if (!isFinal && prevExp) lines.push('(בכל החודש שעבר יצאו ' + fmt(prevExp) + ' ₪)');
 
   const incCats = sortedEntries_(sumByCat_(cur.filter(function (t) { return t.type === INCOME; })));
@@ -635,13 +655,6 @@ function buildMonthSummary(txs, key, goals, isFinal, now) {
   }
 
   goalLines_(byCat, exp, goals, isFinal).forEach(function (l) { lines.push(l); });
-  if (!isFinal && now && goals[TOTAL_GOAL]) {
-    const left = goals[TOTAL_GOAL] - exp;
-    const days = daysLeftInMonth_(key, now);
-    lines.push(left > 0
-      ? 'נשארו ' + fmt(left) + ' ₪ ל-' + days + ' הימים שנשארו בחודש: בערך ' + fmt(left / days) + ' ₪ ליום.'
-      : 'היעד החודשי כבר נוצל. מכאן ועד סוף החודש כדאי להוציא רק על מה שחייבים.');
-  }
 
   const top = curExp.slice().sort(function (a, b) { return b.amount - a.amount; }).slice(0, 3);
   if (top.length) {
@@ -714,29 +727,34 @@ function buildSummaryHtml(d, link) {
   } else {
     // הכרטיס הכהה
     let hero = '<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>' +
-      '<td style="' + font + 'font-size:14px;color:#d9c7cf">' + (d.isFinal ? 'יצא בחודש' : 'יצא עד עכשיו') + '</td>' +
-      '<td align="left" style="' + font + 'font-size:14px;color:#d9c7cf">נכנס ' + fmt(d.inc) + ' ₪</td></tr></table>' +
-      '<div style="' + font + 'font-size:46px;font-weight:800;line-height:1.1;color:#ffffff;margin-top:4px">' + fmt(d.exp) + ' <span style="font-size:24px;color:' + C.soft + '">₪</span></div>';
+      '<td valign="bottom" style="' + font + 'color:#d9c7cf;font-size:14px">' + (d.isFinal ? 'יצא בחודש' : 'יצא עד עכשיו') +
+      '<div style="' + font + 'font-size:44px;font-weight:800;line-height:1.1;color:#ffffff;margin-top:2px">' + fmt(d.exp) + ' <span style="font-size:22px;color:' + C.soft + '">₪</span></div></td>' +
+      '<td valign="bottom" align="left" style="' + font + 'color:#d9c7cf;font-size:14px">נכנס' +
+      '<div style="' + font + 'font-size:28px;font-weight:800;line-height:1.2;color:#a8e6c6;margin-top:2px">' + fmt(d.inc) + ' <span style="font-size:16px">₪</span></div></td>' +
+      '</tr></table>';
     if (d.isFinal && d.prevExp) {
       const delta = Math.round((d.exp - d.prevExp) / d.prevExp * 100);
       hero += '<div style="' + font + 'font-size:14px;color:#d9c7cf;margin-top:2px">' +
         (delta === 0 ? 'כמו בחודש הקודם' : (delta > 0 ? '↑ ' + delta + '% יותר' : '↓ ' + (-delta) + '% פחות') + ' מהחודש הקודם') + '</div>';
     }
+    // כמה מההכנסה יצא: ירוק / צהוב / אדום ביחס לגבול של 80%
+    const st = incomeStatus_(d.exp, d.inc);
+    const stColor = { green: '#4cc38a', yellow: C.warn, red: C.over }[st.level] || '#9a8791';
+    if (st.pct !== null) {
+      hero += bar(st.pct, stColor, '#5a4250', 10);
+      hero += '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:10px"><tr>' +
+        '<td style="' + font + 'font-size:15px;color:#ffffff;font-weight:700">' + st.icon + ' יצאו ' + st.pct + '% מההכנסה</td>' +
+        '<td align="left" style="' + font + 'font-size:13px;color:#d9c7cf">הגבול: ' + INCOME_LIMIT_PCT + '%</td></tr></table>' +
+        '<div style="' + font + 'font-size:14px;color:#eadde3;margin-top:2px">' + e(st.text.replace(/^\S+ יצאו \d+% מההכנסה: /, '')) + '</div>';
+    } else {
+      hero += '<div style="' + font + 'font-size:14px;color:#eadde3;margin-top:10px">' + e(st.text) + '</div>';
+    }
     if (d.goal) {
-      const pct = d.exp / d.goal * 100;
-      const color = pct >= 100 ? C.over : pct >= 80 ? C.warn : C.soft;
       const left = d.goal - d.exp;
-      hero += bar(pct, color, '#5a4250', 10);
-      let goalText;
-      if (d.isFinal) {
-        goalText = left >= 0 ? 'עמדת ביעד החודש 👏 (' + fmt(d.exp) + ' מתוך ' + fmt(d.goal) + ' ₪)'
-          : 'עברת את היעד ב-' + fmt(-left) + ' ₪. חודש חדש, התחלה חדשה.';
-      } else {
-        goalText = left > 0
-          ? 'נשארו <strong style="color:#ffffff">' + fmt(left) + ' ₪</strong> ל-' + d.daysLeft + ' ימים: בערך ' + fmt(left / d.daysLeft) + ' ₪ ליום'
-          : 'היעד החודשי כבר נוצל. מכאן ועד סוף החודש, רק מה שחייבים.';
-      }
-      hero += '<div style="' + font + 'font-size:15px;color:#eadde3;margin-top:10px">' + goalText + '</div>';
+      const goalText = left >= 0
+        ? (d.isFinal ? 'עמדת ביעד החודש 👏' : '🎯 היעד: ' + fmt(d.exp) + ' מתוך ' + fmt(d.goal) + ' ₪')
+        : '🎯 עברת את היעד ב-' + fmt(-left) + ' ₪';
+      hero += '<div style="' + font + 'font-size:14px;color:#eadde3;margin-top:8px">' + goalText + '</div>';
     }
     body += '<tr><td style="padding:0 0 14px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:' + C.plum + ';border-radius:24px"><tr><td style="padding:20px 22px">' + hero + '</td></tr></table></td></tr>';
 
