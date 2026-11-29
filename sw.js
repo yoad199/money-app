@@ -1,5 +1,5 @@
 // שומר את קבצי האפליקציה כדי שתיפתח מהר. תמיד מנסה קודם את הגרסה החדשה מהרשת.
-const CACHE = 'money-app-v3';
+const CACHE = 'money-app-v4';
 const FILES = ['./', 'index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

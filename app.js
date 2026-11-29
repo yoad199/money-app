@@ -176,7 +176,7 @@
       categories: ['אוכל', 'בגדים', 'קניות באינטרנט', 'תחבורה', 'בילויים', 'טלפון ומנויים', 'אחר'],
       incomeCategories: ['משכורת', 'הכנסה אחרת'],
       payments: ['אשראי', 'ביט', 'מזומן', 'אחר'],
-      goals: { 'אוכל': 800, 'סה"כ': 3000 },
+      goals: { 'סה"כ': 3000 },
       txs: [
         t(0, EXPENSE, 85, 'וולט', 'אוכל', 'אשראי'), t(1, EXPENSE, 400, 'אוזניות', 'קניות באינטרנט', 'ביט'),
         t(3, EXPENSE, 230, 'שיין', 'בגדים', 'אשראי'), t(5, EXPENSE, 62, 'פיצה', 'אוכל', 'אשראי'),
@@ -262,58 +262,53 @@
   function viewAdd() {
     const cats = form.type === EXPENSE ? data.categories : data.incomeCategories;
     const otherDate = form.date !== todayStr() && form.date !== todayStr(1);
-    let h = demoNote() + '<section class="card">' +
+    return demoNote() + heroCard(monthOf(todayStr()), true) +
+      '<section class="card form">' +
       '<div class="seg" role="group" aria-label="סוג">' +
       '<button type="button" data-act="type" data-v="' + EXPENSE + '" aria-pressed="' + (form.type === EXPENSE) + '">הוצאה</button>' +
       '<button type="button" data-act="type" data-v="' + INCOME + '" aria-pressed="' + (form.type === INCOME) + '">הכנסה</button>' +
       '</div>' +
       '<label class="amount"><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="סכום בשקלים" value="' + esc(form.amount) + '"><span aria-hidden="true">₪</span></label>' +
-      '<span class="label" id="cat-l">קטגוריה</span>' +
+      '<span class="label" id="cat-l">' + (form.type === EXPENSE ? 'על מה הלך הכסף?' : 'מאיפה הגיע הכסף?') + '</span>' +
       '<div class="chips" role="group" aria-labelledby="cat-l">' +
       cats.map(function (c) { return chip('cat', c, form.cat === c, emoji(c) + ' ' + c); }).join('') +
       '</div>' +
-      '<label class="label" for="desc">על מה? (לא חובה)</label>' +
+      '<label class="label" for="desc">פירוט (לא חובה)</label>' +
       '<input id="desc" class="field" autocomplete="off" maxlength="100" value="' + esc(form.desc) + '" placeholder="' +
-      (form.type === EXPENSE ? 'למשל: וולט, אוזניות' : 'למשל: משכורת נובמבר') + '">';
-    if (form.type === EXPENSE) {
-      h += '<span class="label" id="pay-l">איך שילמת?</span><div class="chips" role="group" aria-labelledby="pay-l">' +
-        data.payments.map(function (p) { return chip('pay', p, form.pay === p, p); }).join('') + '</div>';
-    }
-    h += '<span class="label" id="date-l">מתי?</span><div class="chips" role="group" aria-labelledby="date-l">' +
+      (form.type === EXPENSE ? 'למשל: וולט, אוזניות' : 'למשל: משכורת נובמבר') + '">' +
+      '<span class="label" id="date-l">מתי?</span><div class="chips" role="group" aria-labelledby="date-l">' +
       chip('date', todayStr(), form.date === todayStr(), 'היום') +
       chip('date', todayStr(1), form.date === todayStr(1), 'אתמול') +
       '<input type="date" id="date" class="field chip-date' + (otherDate ? ' on' : '') + '" value="' + esc(form.date) + '" max="' + todayStr() + '" aria-label="תאריך אחר">' +
       '</div>' +
-      '<button type="button" class="btn" data-act="save"' + (canSave() ? '' : ' disabled') + '>שמירה</button>' +
-      '</section>' + miniStatus();
-    return h;
+      '<button type="button" class="btn" data-act="save"' + (canSave() ? '' : ' disabled') + '>' +
+      (form.type === EXPENSE ? 'שמירת ההוצאה' : 'שמירת ההכנסה') + '</button>' +
+      '</section>';
   }
 
-  function miniStatus() {
-    const key = monthOf(todayStr());
+  /** הכרטיס הכהה למעלה: כמה יצא החודש, ומול היעד. */
+  function heroCard(key, isCurrent) {
     const cur = txsOf(key);
     const exp = sum(cur.filter(isExp));
     const inc = sum(cur.filter(isInc));
-    let h = '<section class="card"><h2>' + esc(monthLabel(key)) + ' עד עכשיו</h2>' +
-      '<div class="stats">' +
-      '<div class="stat"><div class="v income">' + fmt(inc) + '</div><div class="l">נכנס ₪</div></div>' +
-      '<div class="stat"><div class="v expense">' + fmt(exp) + '</div><div class="l">יצא ₪</div></div>' +
-      '<div class="stat"><div class="v">' + fmt(inc - exp) + '</div><div class="l">נשאר ₪</div></div>' +
-      '</div>';
-    const goal = form.type === EXPENSE && form.cat ? data.goals[form.cat] : 0;
+    const goal = data.goals[TOTAL] || 0;
+    let h = '<section class="hero" aria-label="מצב החודש">' +
+      '<div class="hero-top"><span>' + esc(monthLabel(key)) + (isCurrent ? ', עד עכשיו' : '') + '</span>' +
+      '<span>נכנס ' + fmt(inc) + ' ₪</span></div>' +
+      '<div class="hero-num"><span class="n">' + fmt(exp) + '</span><span class="c">₪</span></div>' +
+      '<div class="hero-sub">יצא ' + (isCurrent ? 'החודש' : 'בחודש הזה') + '</div>';
     if (goal) {
-      const spent = sum(cur.filter(function (t) { return isExp(t) && t.cat === form.cat; }));
-      h += goalRow(form.cat, spent, goal);
+      const p = pct(exp, goal);
+      const left = goal - exp;
+      const cls = p >= 100 ? 'over' : p >= 80 ? 'warn' : '';
+      h += '<div class="hero-bar" aria-hidden="true"><i class="' + cls + '" data-w="' + Math.min(100, p) + '"></i></div>' +
+        '<div class="hero-goal">' + (left >= 0
+          ? 'נשארו <strong>' + fmt(left) + ' ₪</strong> מתוך יעד של ' + fmt(goal) + ' ₪'
+          : 'עברת את היעד ב-<strong>' + fmt(-left) + ' ₪</strong> (יעד: ' + fmt(goal) + ' ₪)') + '</div>';
+    } else if (isCurrent) {
+      h += '<div class="hero-goal">אפשר לקבוע יעד חודשי בלשונית "יעד"</div>';
     }
     return h + '</section>';
-  }
-
-  function goalRow(cat, spent, goal) {
-    const p = pct(spent, goal);
-    const cls = p >= 100 ? 'over' : p >= 80 ? 'warn' : '';
-    const label = cat === TOTAL ? 'כל ההוצאות' : emoji(cat) + ' ' + cat;
-    return '<div class="bar-row"><div class="head"><span>' + esc(label) + '</span><span>' + fmt(spent) + ' / ' + fmt(goal) + ' ₪ (' + p + '%)</span></div>' +
-      bar(spent, goal, cls) + '</div>';
   }
 
   function monthNav() {
@@ -332,7 +327,6 @@
     const prev = txsOf(prevKey);
     const curExp = cur.filter(isExp);
     const exp = sum(curExp);
-    const inc = sum(cur.filter(isInc));
     const prevExp = sum(prev.filter(isExp));
     const byCat = sumByCat(curExp);
     const prevByCat = sumByCat(prev.filter(isExp));
@@ -341,46 +335,28 @@
     let h = demoNote() + monthNav();
     if (!cur.length) return h + '<p class="card center muted">לא נרשם כלום בחודש הזה.</p>';
 
-    h += '<section class="card"><div class="stats">' +
-      '<div class="stat"><div class="v income">' + fmt(inc) + '</div><div class="l">נכנס ₪</div></div>' +
-      '<div class="stat"><div class="v expense">' + fmt(exp) + '</div><div class="l">יצא ₪</div></div>' +
-      '<div class="stat"><div class="v">' + fmt(inc - exp) + '</div><div class="l">נשאר ₪</div></div>' +
-      '</div>';
+    h += heroCard(key, isCurrent);
     if (prevExp) {
-      h += '<p class="muted center">' + (isCurrent
+      h += '<p class="note">' + (isCurrent
         ? 'בכל ' + esc(monthLabel(prevKey)) + ' יצאו ' + fmt(prevExp) + ' ₪'
         : deltaText(exp, prevExp, 'מ' + MONTHS[Number(prevKey.slice(5, 7)) - 1])) + '</p>';
     }
-    h += '</section>';
 
     const cats = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
     if (cats.length) {
       const max = byCat[cats[0]];
       h += '<section class="card"><h2>לאן הלך הכסף</h2>' + cats.map(function (c) {
         const d = !isCurrent && prevByCat[c] ? '<div class="delta">' + deltaText(byCat[c], prevByCat[c], 'מהחודש הקודם') + '</div>' : '';
-        return '<div class="bar-row"><div class="head"><span>' + emoji(c) + ' ' + esc(c) + '</span><span>' + fmt(byCat[c]) + ' ₪</span></div>' +
+        return '<div class="bar-row"><div class="head"><span>' + emoji(c) + ' ' + esc(c) + '</span><span class="num">' + fmt(byCat[c]) + ' ₪</span></div>' +
           bar(byCat[c], max) + d + '</div>';
       }).join('') + '</section>';
     }
 
-    const goalNames = Object.keys(data.goals).filter(function (g) { return data.goals[g] > 0; });
-    if (goalNames.length) {
-      let met = 0;
-      const rows = goalNames.map(function (g) {
-        const spent = g === TOTAL ? exp : (byCat[g] || 0);
-        if (spent <= data.goals[g]) met++;
-        return goalRow(g, spent, data.goals[g]);
-      }).join('');
-      h += '<section class="card"><h2>🎯 יעדים</h2>' + rows +
-        (!isCurrent ? '<p class="muted">עמדת ב-' + met + ' מתוך ' + goalNames.length + ' יעדים' + (met === goalNames.length ? ' 👏' : '') + '</p>' : '') +
-        '</section>';
-    }
-
     const top = curExp.slice().sort(function (a, b) { return b.amount - a.amount; }).slice(0, 3);
     if (top.length) {
-      h += '<section class="card"><h2>ההוצאות הכי גדולות</h2>' + top.map(function (t) {
-        return '<div class="bar-row"><div class="head"><span>' + emoji(t.cat) + ' ' + esc(t.desc || t.cat) + '</span><span>' + fmt(t.amount) + ' ₪</span></div></div>';
-      }).join('') + '</section>';
+      h += '<section class="card"><h2>ההוצאות הכי גדולות</h2><ol class="toplist">' + top.map(function (t) {
+        return '<li><span>' + emoji(t.cat) + ' ' + esc(t.desc || t.cat) + '</span><span class="num">' + fmt(t.amount) + ' ₪</span></li>';
+      }).join('') + '</ol></section>';
     }
     return h;
   }
@@ -395,7 +371,7 @@
     const list = txsOf(month).slice().sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
     let h = demoNote() + monthNav();
     if (!list.length) return h + '<p class="card center muted">לא נרשם כלום בחודש הזה.</p>';
-    h += '<p class="muted center">👆 לחצי על רישום כדי לערוך או למחוק</p>';
+    h += '<p class="note">לחצי על רישום כדי לערוך או למחוק</p>';
     let lastDay = '';
     list.forEach(function (t) {
       if (t.date !== lastDay) {
@@ -405,30 +381,26 @@
       const cls = isExp(t) ? 'expense' : 'income';
       h += '<button type="button" class="tx" data-act="edit" data-v="' + esc(t.id) + '">' +
         '<span class="e" aria-hidden="true">' + emoji(t.cat) + '</span>' +
-        '<span class="main"><div>' + esc(t.desc || t.cat) + '</div><div class="muted">' + esc(t.cat) + (t.pay ? ' · ' + esc(t.pay) : '') + '</div></span>' +
-        '<span class="amt ' + cls + '">' + (isExp(t) ? '-' : '+') + fmt(t.amount) + ' ₪</span></button>';
+        '<span class="main"><span class="t">' + esc(t.desc || t.cat) + '</span><span class="muted">' + esc(t.cat) + '</span></span>' +
+        '<span class="amt ' + cls + '" dir="ltr">' + (isExp(t) ? '−' : '+') + fmt(t.amount) + ' ₪</span></button>';
     });
     return h;
   }
 
   function viewGoals() {
-    const key = monthOf(todayStr());
-    const exp = txsOf(key).filter(isExp);
-    const byCat = sumByCat(exp);
-    const names = [TOTAL].concat(data.categories);
-    let h = demoNote() + '<section class="card"><h2>יעד חודשי לכל קטגוריה</h2>' +
-      '<p class="muted">כמה מקסימום רוצים להוציא בחודש. משאירים ריק אם אין יעד.</p>';
-    names.forEach(function (c, i) {
-      const spent = c === TOTAL ? sum(exp) : (byCat[c] || 0);
-      const label = c === TOTAL ? '💸 כל ההוצאות' : emoji(c) + ' ' + c;
-      h += '<div class="goal-row"><label for="g' + i + '">' + esc(label) + '<div class="muted">החודש: ' + fmt(spent) + ' ₪</div></label>' +
-        '<input id="g' + i + '" class="field" inputmode="numeric" data-goal="' + esc(c) + '" placeholder="ללא" value="' + (data.goals[c] ? data.goals[c] : '') + '"></div>';
-    });
-    h += '<button type="button" class="btn" data-act="saveGoals">שמירת היעדים</button></section>';
-    h += '<section class="card"><h2>הגדרות</h2>' +
+    const goal = data.goals[TOTAL] || '';
+    return demoNote() + heroCard(monthOf(todayStr()), true) +
+      '<section class="card">' +
+      '<h2>היעד החודשי</h2>' +
+      '<p class="muted">כמה מקסימום להוציא בחודש, על הכל ביחד. משאירים ריק אם לא רוצים יעד.</p>' +
+      '<label class="amount small"><input id="goal" inputmode="numeric" autocomplete="off" placeholder="למשל 3000" aria-label="יעד חודשי בשקלים" value="' + goal + '"><span aria-hidden="true">₪</span></label>' +
+      '<button type="button" class="btn" data-act="saveGoals">שמירת היעד</button>' +
+      '</section>' +
+      '<section class="card quiet">' +
+      '<h2>הגדרות</h2>' +
       '<p class="muted">' + (cfg.api === 'demo' ? 'מצב הדגמה (בלי גוגל).' : 'מחובר לטבלה שלך בגוגל.') + '</p>' +
-      '<button type="button" class="btn secondary" data-act="disconnect">' + (cfg.api === 'demo' ? 'יציאה ממצב הדגמה' : 'ניתוק מהמכשיר הזה') + '</button></section>';
-    return h;
+      '<button type="button" class="btn secondary" data-act="disconnect">' + (cfg.api === 'demo' ? 'יציאה ממצב הדגמה' : 'ניתוק מהמכשיר הזה') + '</button>' +
+      '</section>';
   }
 
   // ------------------------------------------------------------------
@@ -453,7 +425,7 @@
     else html = viewAdd();
     $view.innerHTML = html;
 
-    $view.querySelectorAll('.bar i[data-w]').forEach(function (el) { el.style.width = el.dataset.w + '%'; });
+    $view.querySelectorAll('i[data-w]').forEach(function (el) { el.style.width = el.dataset.w + '%'; });
 
     if (focusKey) {
       const parts = focusKey.split('|');
@@ -475,9 +447,9 @@
 
   function goalNote(tx) {
     if (!isExp(tx)) return '';
-    const goal = data.goals[tx.cat];
+    const goal = data.goals[TOTAL];
     if (!goal) return '';
-    const spent = sum(txsOf(monthOf(tx.date)).filter(function (t) { return isExp(t) && t.cat === tx.cat; }));
+    const spent = sum(txsOf(monthOf(tx.date)).filter(isExp));
     const p = pct(spent, goal);
     if (p > 100) return ' · 🚨 עברת את היעד';
     if (p >= 80) return ' · ⚠️ ' + p + '% מהיעד';
@@ -488,10 +460,11 @@
     if (!canSave() || busy) return;
     busy = true;
     btn.disabled = true;
+    const label = btn.textContent;
     btn.textContent = 'שומר…';
     const tx = {
       type: form.type, amount: parseAmount(form.amount), cat: form.cat, desc: form.desc.trim(),
-      pay: form.type === EXPENSE ? form.pay : '', date: form.date,
+      pay: '', date: form.date,
     };
     try {
       const r = await api('add', { tx: tx });
@@ -504,7 +477,7 @@
       toast('✓ נשמר: ' + fmt(r.tx.amount) + ' ₪ · ' + r.tx.cat + goalNote(r.tx));
     } catch (e) {
       busy = false;
-      btn.textContent = 'שמירה';
+      btn.textContent = label;
       btn.disabled = !canSave();
       toast('לא נשמר. ' + errorText(e), true);
     }
@@ -513,9 +486,7 @@
   async function saveGoals(btn) {
     if (busy) return;
     const goals = {};
-    $view.querySelectorAll('[data-goal]').forEach(function (inp) {
-      goals[inp.dataset.goal] = parseAmount(inp.value) || 0;
-    });
+    goals[TOTAL] = parseAmount(document.getElementById('goal').value) || 0;
     busy = true;
     btn.disabled = true;
     try {
@@ -524,7 +495,7 @@
       saveCache();
       busy = false;
       render();
-      toast('✓ היעדים נשמרו');
+      toast(goals[TOTAL] ? '✓ היעד נשמר' : '✓ היעד בוטל');
     } catch (e) {
       busy = false;
       btn.disabled = false;
@@ -545,7 +516,6 @@
       '<label class="label" for="e-amount">סכום (₪)</label><input id="e-amount" class="field" inputmode="decimal" value="' + esc(t.amount) + '">' +
       '<label class="label" for="e-cat">קטגוריה</label><select id="e-cat" class="field">' + opts(cats, t.cat) + '</select>' +
       '<label class="label" for="e-desc">על מה?</label><input id="e-desc" class="field" maxlength="100" value="' + esc(t.desc) + '">' +
-      (isExp(t) ? '<label class="label" for="e-pay">איך שילמת?</label><select id="e-pay" class="field">' + opts(data.payments, t.pay) + '</select>' : '') +
       '<label class="label" for="e-date">תאריך</label><input id="e-date" type="date" class="field" value="' + esc(t.date) + '" max="' + todayStr() + '">' +
       '<button type="button" class="btn" data-dlg="save" data-id="' + esc(t.id) + '">שמירה</button>' +
       '<button type="button" class="btn danger" data-dlg="remove" data-id="' + esc(t.id) + '">מחיקה</button>' +
@@ -574,14 +544,12 @@
       } else {
         const amount = parseAmount(document.getElementById('e-amount').value);
         if (!(amount > 0)) throw new Error('צריך סכום גדול מ-0');
-        const payEl = document.getElementById('e-pay');
         const patch = {
           amount: amount,
           cat: document.getElementById('e-cat').value,
           desc: document.getElementById('e-desc').value.trim(),
           date: document.getElementById('e-date').value || todayStr(),
         };
-        if (payEl) patch.pay = payEl.value;
         const r = await api('update', { id: id, tx: patch });
         data.txs = data.txs.map(function (t) { return t.id === id ? r.tx : t; });
         toast('✓ עודכן');
