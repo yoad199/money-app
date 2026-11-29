@@ -1,6 +1,11 @@
 'use strict';
 /* "הכסף שלי": האפליקציה בטלפון. מדברת עם הטבלה בגוגל של המשתמשת. */
 (function () {
+  // אתר אחר לא יכול להציג את האפליקציה בתוך מסגרת (הגנה מ"הלבשה" של אתר מתחזה)
+  if (window.top !== window.self) {
+    document.documentElement.innerHTML = '';
+    return;
+  }
   const EXPENSE = 'הוצאה';
   const INCOME = 'הכנסה';
   const TOTAL = 'סה"כ';
@@ -144,7 +149,7 @@
     if (loadError) { loadError = ''; render(); }
     try {
       const s = await api('state');
-      data = { categories: s.categories, incomeCategories: s.incomeCategories, payments: s.payments, goals: s.goals || {}, txs: s.txs || [] };
+      data = { categories: s.categories, incomeCategories: s.incomeCategories, goals: s.goals || {}, txs: s.txs || [] };
       saveCache();
       render();
       if (showToast) toast('עודכן ✓');
@@ -178,7 +183,6 @@
     s = {
       categories: ['אוכל', 'בגדים', 'קניות באינטרנט', 'תחבורה', 'בילויים', 'טלפון ומנויים', 'אחר'],
       incomeCategories: ['משכורת', 'הכנסה אחרת'],
-      payments: ['אשראי', 'ביט', 'מזומן', 'אחר'],
       goals: { 'סה"כ': 3000 },
       txs: [
         t(0, EXPENSE, 85, 'וולט', 'אוכל', 'אשראי'), t(1, EXPENSE, 400, 'אוזניות', 'קניות באינטרנט', 'ביט'),
@@ -227,7 +231,7 @@
   // ------------------------------------------------------------------
 
   function freshForm() {
-    return { type: EXPENSE, amount: '', cat: '', desc: '', pay: 'אשראי', date: todayStr() };
+    return { type: EXPENSE, amount: '', cat: '', desc: '', date: todayStr() };
   }
 
   function chip(act, value, on, label) {
@@ -402,7 +406,7 @@
       '<section class="card">' +
       '<h2>היעד החודשי</h2>' +
       '<p class="muted">כמה מקסימום להוציא בחודש, על הכל ביחד. משאירים ריק אם לא רוצים יעד.</p>' +
-      '<label class="amount small"><input id="goal" inputmode="numeric" autocomplete="off" placeholder="למשל 3000" aria-label="יעד חודשי בשקלים" value="' + goal + '"><span aria-hidden="true">₪</span></label>' +
+      '<label class="amount small"><input id="goal" inputmode="numeric" autocomplete="off" placeholder="למשל 3000" aria-label="יעד חודשי בשקלים" value="' + esc(goal) + '"><span aria-hidden="true">₪</span></label>' +
       '<button type="button" class="btn" data-act="saveGoals">שמירת היעד</button>' +
       '</section>' +
       '<section class="card quiet">' +
@@ -524,7 +528,7 @@
       '<h2>עריכת ' + (isExp(t) ? 'הוצאה' : 'הכנסה') + '</h2>' +
       '<label class="label" for="e-amount">סכום (₪)</label><input id="e-amount" class="field" inputmode="decimal" value="' + esc(t.amount) + '">' +
       '<label class="label" for="e-cat">קטגוריה</label><select id="e-cat" class="field">' + opts(cats, t.cat) + '</select>' +
-      '<label class="label" for="e-desc">על מה?</label><input id="e-desc" class="field" maxlength="100" value="' + esc(t.desc) + '">' +
+      '<label class="label" for="e-desc">פירוט</label><input id="e-desc" class="field" maxlength="100" value="' + esc(t.desc) + '">' +
       '<label class="label" for="e-date">תאריך</label><input id="e-date" type="date" class="field" value="' + esc(t.date) + '" max="' + todayStr() + '">' +
       '<button type="button" class="btn" data-dlg="save" data-id="' + esc(t.id) + '">שמירה</button>' +
       '<button type="button" class="btn danger" data-dlg="remove" data-id="' + esc(t.id) + '">מחיקה</button>' +
