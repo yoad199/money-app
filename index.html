@@ -1,44 +1,119 @@
 <!doctype html>
-<html lang="he" dir="rtl" translate="no">
+<html lang="he" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="google" content="notranslate">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f6d3dd">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="הכסף שלי">
-  <meta name="referrer" content="no-referrer">
-  <meta name="description" content="אפליקציה אישית למעקב אחרי הוצאות והכנסות.">
-  <meta name="robots" content="noindex, nofollow">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>הכסף שלי</title>
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icon-192.png">
-  <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="style.css">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>יועד ויהל מתחתנים · 20.7.2027</title>
+<meta name="description" content="נשמח לראותכם בחתונה שלנו – יום שלישי, 20.7.2027, דוריה · חמי יואב">
+<!-- מה שוואטסאפ מציג בתצוגה המקדימה של הקישור -->
+<meta property="og:type" content="website">
+<meta property="og:locale" content="he_IL">
+<meta property="og:title" content="יועד ויהל מתחתנים 💍">
+<meta property="og:description" content="יום שלישי, 20.7.2027 · דוריה, חמי יואב · קבלת פנים 19:30 · חופה 20:00">
+<!-- להשלים כשהדף יעלה לאינטרנט ותהיה הזמנה מעוצבת: כתובת מלאה לתמונה, למשל
+<meta property="og:image" content="https://yoad199.github.io/.../invitation.jpg">
+-->
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%8D%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --page:linear-gradient(160deg,#ffe6f0 0%,#f1e6ff 50%,#e3ecff 100%);
+  --hero:linear-gradient(140deg,#e0619a 0%,#a04fd6 55%,#5b6cf0 100%);
+  --card:#ffffff; --soft:#f6f0fa; --ink:#2a1b2e; --ink2:#5a4a60; --muted:#8f8596;
+  --line:rgba(90,40,90,.12); --accent:#a04fd6; --bride:#e0619a;
+  --shadow:0 6px 24px rgba(140,60,140,.12);
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --page:linear-gradient(160deg,#2a1622 0%,#21162e 50%,#141a2e 100%);
+    --hero:linear-gradient(140deg,#a8416f 0%,#6d3aa6 55%,#2b4fb8 100%);
+    --card:#221a2c; --soft:#2e2440; --ink:#f4eef6; --ink2:#cfc3d6; --muted:#9a8fa6;
+    --line:rgba(255,255,255,.10); --accent:#c27bff; --bride:#ff8fbd;
+    --shadow:0 6px 24px rgba(0,0,0,.3);
+  }
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--page);background-attachment:fixed;color:var(--ink);
+  font-family:"Assistant","Segoe UI",Arial,sans-serif;font-size:17px;line-height:1.55}
+main{max-width:520px;margin:0 auto;padding:16px 16px 40px}
+
+/* ההזמנה המעוצבת תיכנס כאן בעתיד (תמונה). עד אז – כרטיס עם השמות */
+.invite{background:var(--hero);color:#fff;border-radius:24px;padding:44px 24px 36px;text-align:center;box-shadow:0 10px 30px rgba(160,60,160,.28);position:relative;overflow:hidden}
+.invite::before,.invite::after{content:"";position:absolute;border:1px solid rgba(255,255,255,.35);border-radius:18px;inset:10px;pointer-events:none}
+.invite::after{inset:16px;border-color:rgba(255,255,255,.18)}
+.invite img{display:block;width:100%;height:auto;border-radius:16px}
+.kicker{font-size:15px;letter-spacing:.04em;opacity:.92;margin:0}
+.names{font-family:"Frank Ruhl Libre","David",serif;font-weight:700;font-size:clamp(44px,13vw,64px);line-height:1.05;margin:14px 0 6px}
+.names .amp{display:block;font-size:.45em;font-weight:500;opacity:.9;margin:4px 0}
+.lead{font-size:18px;margin:10px 0 0;opacity:.95}
+.date{font-family:"Frank Ruhl Libre","David",serif;font-size:30px;font-weight:700;margin:18px 0 2px;letter-spacing:.02em}
+.day{font-size:15px;opacity:.9}
+
+.card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:18px;margin-top:14px;box-shadow:var(--shadow)}
+.rows{display:grid;gap:12px}
+.row{display:flex;gap:12px;align-items:flex-start}
+.ic{flex:none;width:42px;height:42px;border-radius:12px;background:var(--soft);display:grid;place-items:center;font-size:20px}
+.row b{display:block;font-size:16px}
+.row span{color:var(--ink2);font-size:15px}
+.times{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.time{background:var(--soft);border-radius:14px;padding:12px;text-align:center}
+.time .t{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;color:var(--accent)}
+.time .l{font-size:14px;color:var(--ink2)}
+
+.btns{display:grid;gap:10px;margin-top:14px}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:54px;border-radius:16px;font:inherit;font-size:18px;font-weight:700;text-decoration:none;border:0;cursor:pointer}
+.btn.waze{background:#33ccff;color:#06283d}
+.btn.cal{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow)}
+.btn:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+
+.count{text-align:center;margin-top:14px;color:var(--ink2);font-size:15px}
+.count b{color:var(--bride);font-size:22px;font-variant-numeric:tabular-nums}
+footer{text-align:center;margin-top:22px;font-family:"Frank Ruhl Libre","David",serif;font-size:20px;color:var(--ink2)}
+@media (prefers-reduced-motion:no-preference){
+  .invite,.card,.btns{animation:rise .7s ease both}
+  .card{animation-delay:.12s}.btns{animation-delay:.22s}
+  @keyframes rise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+}
+</style>
 </head>
 <body>
-  <header class="top">
-    <h1>הכסף שלי</h1>
-    <button id="refresh" class="icon-btn" aria-label="רענון">⟳</button>
-  </header>
+<main>
 
-  <main id="view" tabindex="-1"></main>
+  <section class="invite" aria-label="ההזמנה">
+    <!-- כשתהיה הזמנה מעוצבת: מחליפים את כל מה שבתוך ה-section בשורה:
+         <img src="invitation.jpg" alt="הזמנה לחתונה של יועד ויהל, 20.7.2027"> -->
+    <p class="kicker">בשמחה ובהתרגשות</p>
+    <h1 class="names">יועד<span class="amp">&amp;</span>יהל</h1>
+    <p class="lead">מתחתנים, ונשמח מאוד לראותכם איתנו</p>
+    <div class="date">20.7.2027</div>
+    <div class="day">יום שלישי</div>
+  </section>
 
-  <nav class="tabs" aria-label="ניווט">
-    <button data-tab="add" class="tab"><span aria-hidden="true">➕</span>הוספה</button>
-    <button data-tab="summary" class="tab"><span aria-hidden="true">📊</span>סיכום</button>
-    <button data-tab="history" class="tab"><span aria-hidden="true">🧾</span>היסטוריה</button>
-    <button data-tab="fixed" class="tab"><span aria-hidden="true">🔁</span>קבועות</button>
-    <button data-tab="goals" class="tab"><span aria-hidden="true">⚙️</span>הגדרות</button>
-  </nav>
+  <section class="card" aria-label="פרטי האירוע">
+    <div class="rows">
+      <div class="row"><div class="ic" aria-hidden="true">📍</div><div><b>דוריה – מתחם אירועים</b><span>חמי יואב, שדה יואב</span></div></div>
+    </div>
+    <div class="times">
+      <div class="time"><div class="t">19:30</div><div class="l">קבלת פנים</div></div>
+      <div class="time"><div class="t">20:00</div><div class="l">חופה</div></div>
+    </div>
+  </section>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <dialog id="dlg"></dialog>
+  <div class="btns">
+    <a class="btn waze" href="https://www.waze.com/ul?ll=31.6438674%2C34.6865501&amp;navigate=yes">🚗 ניווט ב-Waze</a>
+    <a class="btn cal" href="wedding.ics" download="yoad-yahal-wedding.ics">📅 הוספה ליומן</a>
+  </div>
 
-  <noscript>צריך להפעיל JavaScript כדי להשתמש באפליקציה.</noscript>
-  <script src="app.js"></script>
+  <p class="count" id="count" hidden></p>
+
+  <footer>מחכים לראותכם 💕</footer>
+</main>
+<script src="count.js"></script>
 </body>
 </html>
