@@ -107,6 +107,7 @@ function stateResponse_() {
     incomeCategories: INCOME_CATEGORIES,
     goals: getGoals_(),
     fixed: readFixed_().map(fixedOut_),
+    fixedUntil: true, // השרת יודע להגביל הוצאה קבועה עד חודש מסוים
     txs: txs,
   };
 }
@@ -224,7 +225,7 @@ function removeTx_(id) {
 
 // =====================================================================
 //  הוצאות קבועות (ספוטיפיי, חדר כושר...): נרשמות לבד כל חודש ביום החיוב
-//  עמודות בלשונית "קבועות": מזהה | שם | סכום | קטגוריה | יום חיוב | חויב לאחרונה (חודש)
+//  עמודות בלשונית "קבועות": מזהה | שם | סכום | קטגוריה | יום חיוב | חויב לאחרונה (חודש) | חיוב אחרון בחודש (לא חובה)
 // =====================================================================
 
 /** הלשונית נוצרת לבד בפעם הראשונה, כך שלא צריך להריץ setup מחדש. */
@@ -239,6 +240,11 @@ function fixedSheet_() {
     sh.getRange(1, 1, 1, 6).setFontWeight('bold').setBackground('#f1e8ff').setHorizontalAlignment('center');
     sh.getRange('F:F').setNumberFormat('@');
   }
+  // עמודה שנוספה בגרסה מאוחרת יותר: עד איזה חודש לחייב (ריק = בלי הגבלה)
+  if (sh.getRange(1, 7).getValue() === '') {
+    sh.getRange(1, 7).setValue('חיוב אחרון בחודש').setFontWeight('bold').setBackground('#f1e8ff').setHorizontalAlignment('center');
+    sh.getRange('G:G').setNumberFormat('@');
+  }
   return sh;
 }
 
@@ -246,7 +252,7 @@ function readFixed_() {
   const sh = fixedSheet_();
   const n = sh.getLastRow();
   if (n < 2) return [];
-  return sh.getRange(2, 1, n - 1, 6).getValues()
+  return sh.getRange(2, 1, n - 1, 7).getValues()
     .map(function (r, i) {
       const day = Math.round(Number(r[4]));
       return {
@@ -255,13 +261,21 @@ function readFixed_() {
         day: day >= 1 && day <= 31 ? day : FIXED_DEFAULT_DAY,
         dayGiven: day >= 1 && day <= 31,
         last: String(r[5] || ''),
+        until: monthText_(r[6]),
       };
     })
     .filter(function (f) { return f.id && f.name && f.amount > 0; });
 }
 
 function fixedOut_(f) {
-  return { id: f.id, name: f.name, amount: f.amount, cat: f.cat, day: f.day, dayGiven: f.dayGiven };
+  return { id: f.id, name: f.name, amount: f.amount, cat: f.cat, day: f.day, dayGiven: f.dayGiven, until: f.until };
+}
+
+/** "2027-02" מהטבלה (גם אם גוגל הפך אותו לתאריך). כל דבר אחר = בלי הגבלה. */
+function monthText_(v) {
+  if (v && typeof v.getTime === 'function' && !isNaN(v.getTime())) return monthKey(v);
+  const m = String(v || '').replace(/^'/, '').trim().match(/^(\d{4})-(\d{2})/);
+  return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? m[1] + '-' + m[2] : '';
 }
 
 function cleanFixed_(input, partial) {
@@ -287,13 +301,18 @@ function cleanFixed_(input, partial) {
       out.day = d;
     }
   }
+  if (!partial || t.until !== undefined) {
+    const u = String(t.until || '').trim();
+    if (u && !/^\d{4}-(0[1-9]|1[0-2])$/.test(u)) throw new Error('חודש החיוב האחרון לא תקין');
+    out.until = u;
+  }
   return out;
 }
 
 function addFixed_(input) {
   const f = cleanFixed_(input, false);
   const id = newId_();
-  fixedSheet_().appendRow([id, safeCell_(f.name), f.amount, safeCell_(f.cat), f.day, '']);
+  fixedSheet_().appendRow([id, safeCell_(f.name), f.amount, safeCell_(f.cat), f.day, '', f.until ? "'" + f.until : '']);
   return id;
 }
 
@@ -310,7 +329,10 @@ function updateFixed_(id, input) {
   const amount = ch.amount !== undefined ? ch.amount : cur.amount;
   const cat = ch.cat !== undefined ? ch.cat : cur.cat;
   const day = ch.day !== undefined ? ch.day : (cur.dayGiven ? cur.day : '');
-  fixedSheet_().getRange(cur.row, 2, 1, 4).setValues([[safeCell_(name), amount, safeCell_(cat), day]]);
+  const until = ch.until !== undefined ? ch.until : cur.until;
+  const sh = fixedSheet_();
+  sh.getRange(cur.row, 2, 1, 4).setValues([[safeCell_(name), amount, safeCell_(cat), day]]);
+  sh.getRange(cur.row, 7).setValue(until ? "'" + until : '');
 }
 
 function removeFixed_(id) {
@@ -335,6 +357,7 @@ function chargeDueFixed_(now) {
   let count = 0;
   readFixed_().forEach(function (f) {
     if (f.last && f.last >= key) return; // כבר חויבה החודש (או בחודש מאוחר יותר)
+    if (f.until && key > f.until) return; // ההוצאה הסתיימה (למשל דלק עד שמוכרים את הרכב)
     const day = chargeDay_(f.day, key);
     if (today < day) return;
     const date = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)) - 1, day, 12);

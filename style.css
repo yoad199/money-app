@@ -97,6 +97,7 @@ main:focus { outline: none; }
 .hero-bar i.over { background: var(--over); }
 .hero-goal { margin-top: 10px; font-size: 15px; color: rgba(255, 255, 255, .85); }
 .hero-goal strong { color: #fff; }
+.hero-net { margin-top: 6px; font-size: 13px; color: rgba(255, 255, 255, .62); }
 
 /* --- כרטיסים --- */
 .card {
@@ -274,6 +275,9 @@ main:focus { outline: none; }
 
 /* --- הוצאות קבועות --- */
 .fixed-total { margin: 4px 0 0; font-size: 17px; }
+.tx .until { font-size: 13px; font-weight: 700; color: var(--expense); }
+.tx .until.done { color: inherit; font-weight: 400; opacity: .75; }
+.tx.ended { opacity: .6; }
 .help { margin: 6px 0 0; font-size: 14px; }
 .dlg-error {
   margin: 14px 0 0;

@@ -166,7 +166,7 @@
   function applyState(s) {
     data = {
       categories: s.categories, incomeCategories: s.incomeCategories, goals: s.goals || {}, catEmoji: s.catEmoji || {},
-      fixed: s.fixed || [], txs: s.txs || [],
+      fixed: s.fixed || [], txs: s.txs || [], fixedUntil: s.fixedUntil === true,
     };
     saveCache();
   }
@@ -225,7 +225,7 @@
       const lastDay = new Date(Number(key.slice(0, 4)), Number(key.slice(5, 7)), 0).getDate();
       s.fixed.forEach(function (f) {
         const day = Math.min(f.day, lastDay);
-        if ((f.last && f.last >= key) || today < day) return;
+        if ((f.last && f.last >= key) || today < day || (f.until && key > f.until)) return;
         s.txs.push({ id: Math.random().toString(36).slice(2, 10), date: key + '-' + pad(day), type: EXPENSE, amount: f.amount, desc: f.name, cat: f.cat, pay: FIXED_MARK });
         f.last = key;
       });
@@ -233,7 +233,8 @@
     const fullState = function () {
       chargeDue();
       const copy = JSON.parse(JSON.stringify(s));
-      copy.fixed = copy.fixed.map(function (f) { return { id: f.id, name: f.name, amount: f.amount, cat: f.cat, day: f.day, dayGiven: f.dayGiven }; });
+      copy.fixed = copy.fixed.map(function (f) { return { id: f.id, name: f.name, amount: f.amount, cat: f.cat, day: f.day, dayGiven: f.dayGiven, until: f.until || '' }; });
+      copy.fixedUntil = true;
       return done(copy);
     };
     const cleanFixed = function (item) {
@@ -243,7 +244,9 @@
       if (!name) return 'צריך שם להוצאה הקבועה';
       if (!(amount > 0)) return 'סכום לא תקין';
       if (dayIn !== '' && !(dayIn >= 1 && dayIn <= 31)) return 'יום החיוב צריך להיות בין 1 ל-31';
-      return { name: name.slice(0, 40), amount: amount, cat: item.cat || 'טלפון ומנויים', day: dayIn === '' ? 10 : Math.round(dayIn), dayGiven: dayIn !== '' };
+      const until = String(item.until || '');
+      if (until && !/^\d{4}-(0[1-9]|1[0-2])$/.test(until)) return 'חודש החיוב האחרון לא תקין';
+      return { name: name.slice(0, 40), amount: amount, cat: item.cat || 'טלפון ומנויים', day: dayIn === '' ? 10 : Math.round(dayIn), dayGiven: dayIn !== '', until: until };
     };
     if (action === 'state') return fullState();
     if (action === 'addFixed' || action === 'updateFixed') {
@@ -378,8 +381,9 @@
       '<span class="label" id="date-l">מתי?</span><div class="chips" role="group" aria-labelledby="date-l">' +
       chip('date', todayStr(), form.date === todayStr(), 'היום') +
       chip('date', todayStr(1), form.date === todayStr(1), 'אתמול') +
-      '<input type="date" id="date" class="field chip-date' + (otherDate ? ' on' : '') + '" value="' + esc(form.date) + '" max="' + todayStr() + '" aria-label="תאריך אחר">' +
+      '<input type="date" id="date" class="field chip-date' + (otherDate ? ' on' : '') + '" value="' + esc(form.date) + '" max="' + todayStr() + '" aria-label="תאריך אחר" aria-describedby="date-help">' +
       '</div>' +
+      '<p class="muted help" id="date-help">📅 לחיצה על התאריך פותחת לוח שנה, ואפשר לבחור כל יום, גם בחודשים קודמים.</p>' +
       '<button type="button" class="btn" data-act="save"' + (canSave() ? '' : ' disabled') + '>' +
       (form.type === EXPENSE ? 'שמירת ההוצאה' : 'שמירת ההכנסה') + '</button>' +
       '</section>';
@@ -406,6 +410,13 @@
           : 'עברת את היעד ב-<strong>' + fmt(-left) + ' ₪</strong> (יעד: ' + fmt(goal) + ' ₪)') + '</div>';
     } else if (isCurrent) {
       h += '<div class="hero-goal">אפשר לקבוע יעד חודשי בלשונית "הגדרות"</div>';
+    }
+    // שורה קטנה: נכנס פחות יצא (רק כשנרשמה הכנסה בחודש הזה)
+    if (inc > 0) {
+      const net = inc - exp;
+      h += '<div class="hero-net">נכנס פחות יצא: ' + (net >= 0
+        ? 'נשאר לך ' + fmt(net) + ' ₪'
+        : 'יצא ' + fmt(-net) + ' ₪ יותר ממה שנכנס') + '</div>';
     }
     return h + '</section>';
   }
@@ -540,8 +551,10 @@
   }
 
   function viewFixed() {
-    const list = (data.fixed || []).slice().sort(function (a, b) { return a.day - b.day; });
-    const total = sum(list);
+    const nowKey = monthOf(todayStr());
+    const ended = function (f) { return !!f.until && f.until < nowKey; };
+    const list = (data.fixed || []).slice().sort(function (a, b) { return (ended(a) - ended(b)) || (a.day - b.day); });
+    const total = sum(list.filter(function (f) { return !ended(f); }));
     let h = demoNote() + '<section class="card">' +
       '<h2>הוצאות קבועות</h2>' +
       '<p class="muted">דברים שיורדים כל חודש, כמו ספוטיפיי או חדר כושר. הם נרשמים לבד בהוצאות, ביום החיוב שלהם.</p>' +
@@ -553,13 +566,26 @@
     }
     h += '<p class="note">לחצי על הוצאה קבועה כדי לשנות או למחוק</p>';
     list.forEach(function (f) {
-      h += '<button type="button" class="tx" data-act="editFixed" data-v="' + esc(f.id) + '">' +
+      const until = f.until ? (ended(f)
+        ? '<span class="until done">הסתיימה (חיוב אחרון ב' + esc(monthLabel(f.until)) + ')</span>'
+        : '<span class="until">עד ' + esc(monthLabel(f.until)) + '</span>') : '';
+      h += '<button type="button" class="tx' + (ended(f) ? ' ended' : '') + '" data-act="editFixed" data-v="' + esc(f.id) + '">' +
         '<span class="e" aria-hidden="true">' + emoji(f.cat) + '</span>' +
         '<span class="main"><span class="t">' + esc(f.name) + '</span>' +
-        '<span class="muted">כל חודש ב-' + f.day + (f.dayGiven ? '' : ' (ברירת מחדל)') + ', ' + esc(f.cat) + '</span></span>' +
+        '<span class="muted">כל חודש ב-' + f.day + (f.dayGiven ? '' : ' (ברירת מחדל)') + ', ' + esc(f.cat) + '</span>' + until + '</span>' +
         '<span class="amt">' + fmt(f.amount) + ' ₪</span></button>';
     });
     return h;
+  }
+
+  /** רשימת חודשים ל"עד מתי": בלי הגבלה, ואז מהחודש הנוכחי שנתיים קדימה. */
+  function untilOptions(cur) {
+    const now = monthOf(todayStr());
+    const keys = [];
+    for (let i = 0; i < 25; i++) keys.push(shiftMonth(now, i));
+    if (cur && keys.indexOf(cur) < 0) keys.unshift(cur);
+    return '<option value=""' + (cur ? '' : ' selected') + '>בלי הגבלה, כל חודש</option>' +
+      keys.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>החיוב האחרון ב' + esc(monthLabel(k)) + '</option>'; }).join('');
   }
 
   function openFixed(id) {
@@ -576,6 +602,11 @@
       '<label class="label" for="f-day">יום החיוב בחודש (לא חובה)</label>' +
       '<input id="f-day" class="field" inputmode="numeric" autocomplete="off" placeholder="10" value="' + (f && f.dayGiven ? f.day : '') + '" aria-describedby="f-day-help">' +
       '<p class="muted help" id="f-day-help">אם לא ממלאים, החיוב נרשם ב-10 לחודש. בחודש קצר, יום 29 עד 31 נרשם ביום האחרון של החודש.</p>' +
+      '<label class="label" for="f-until">עד מתי? (לא חובה)</label>' +
+      '<select id="f-until" class="field" aria-describedby="f-until-help"' + (data.fixedUntil ? '' : ' disabled') + '>' + untilOptions(f ? f.until : '') + '</select>' +
+      '<p class="muted help" id="f-until-help">' + (data.fixedUntil
+        ? 'בוחרים את החודש האחרון שבו ההוצאה יורדת, למשל דלק עד שמוכרים את הרכב. אחרי החודש הזה היא לא תירשם יותר.'
+        : '⚠️ כדי להשתמש בזה צריך קודם לעדכן את הקוד בגוגל (פעם אחת).') + '</p>' +
       '<button type="button" class="btn" data-dlg="fsave" data-id="' + esc(f ? f.id : '') + '">' + (f ? 'שמירת השינויים' : 'הוספה') + '</button>' +
       (f ? '<button type="button" class="btn danger" data-dlg="fremove" data-id="' + esc(f.id) + '">מחיקה</button>' : '') +
       '<button type="button" class="btn secondary" data-dlg="close">ביטול</button>' +
@@ -792,6 +823,7 @@
             cat: document.getElementById('f-cat').value,
             day: document.getElementById('f-day').value.trim(),
           };
+          if (data.fixedUntil) item.until = document.getElementById('f-until').value;
           if (!item.name) throw new Error('צריך לכתוב שם, למשל ספוטיפיי');
           if (!(item.amount > 0)) throw new Error('צריך סכום גדול מ-0');
           if (item.day !== '' && !/^\d{1,2}$/.test(item.day)) throw new Error('יום החיוב צריך להיות מספר בין 1 ל-31');
